@@ -1,0 +1,32 @@
+{
+  "name": "tidyrow-audit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Website audit engine for companies supplied by LINKARO (read-only source).",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "pricing:check": "node scripts/pricing-check.mjs",
+    "build": "tsc -p tsconfig.json",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test": "npm run build:test && node --test dist-test/",
+    "sync": "npm run build && node --env-file=.env dist/cli.js sync",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "retention": "node dist/retention/cli.js"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.6",
+    "qrcode": "^1.5.4",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.6",
+    "@types/web-push": "^3.6.4",
+    "typescript": "^5.6.3"
+  }
+}

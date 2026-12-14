@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Company 360 · Tidyrow</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/company360.css">
+  <script src="/intent-card.js" defer></script>
+  <script src="/company360.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Przejdź do listy</a>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+        <rect width="512" height="512" rx="110" fill="#173a5c"/>
+        <rect x="118" y="142" width="196" height="52" rx="26" fill="#2E4D6B" transform="rotate(-8 216 168)"/>
+        <rect x="150" y="230" width="230" height="52" rx="26" fill="#4C7A9E" transform="rotate(5 265 256)"/>
+        <rect x="118" y="318" width="276" height="52" rx="26" fill="#2EC4B6"/>
+      </svg>
+      <div>
+        <h1>Company 360</h1>
+        <p id="sync-line" class="muted">Wczytywanie…</p>
+      </div>
+    </div>
+    <div class="top-nav">
+      <nav class="apps" aria-label="Aplikacje">
+        <a class="app-tab" href="/">Audit Desk</a>
+        <a class="app-tab" href="/company360" aria-current="page">Company 360</a>
+      </nav>
+    </div>
+  </header>
+
+<nav class="c360-tabs" id="c360-tabs" role="tablist" aria-label="Widoki Company 360">
+    <button type="button" role="tab" class="c360-tab" id="tab-firmy" data-tab="firmy" aria-controls="panel-firmy" aria-selected="true">Firmy</button>
+    <button type="button" role="tab" class="c360-tab" id="tab-zadania" data-tab="zadania" aria-controls="panel-zadania" aria-selected="false" tabindex="-1">Moje zadania <span class="tab-badge" id="tab-badge" hidden></span></button>
+    <button type="button" role="tab" class="c360-tab" id="tab-gotowe" data-tab="gotowe" aria-controls="panel-gotowe" aria-selected="false" tabindex="-1">Gotowe wiadomości</button>
+    <button type="button" role="tab" class="c360-tab" id="tab-intencje" data-tab="intencje" aria-controls="panel-intencje" aria-selected="false" tabindex="-1">Intencje</button>
+    <button type="button" role="tab" class="c360-tab" id="tab-zrodla" data-tab="zrodla" aria-controls="panel-zrodla" aria-selected="false" tabindex="-1">Źródła i automat</button>
+  </nav>
+
+  <main id="main">
+    <section class="admin-bar" aria-label="Sesja administratora">
+      <span id="admin-on" class="session-pill on" hidden>SESJA ADMINISTRATORA: AKTYWNA · do <strong id="admin-expires">–</strong> <button type="button" class="linkish" id="admin-logout">Wyloguj</button></span>
+      <span id="admin-off" class="session-pill off">SESJA WYGASŁA — ZALOGUJ PONOWNIE · skrót „Company 360 – logowanie”</span>
+    </section>
+
+    <section class="ctl" id="ctl" aria-label="Główne sterowanie automatyką">
+      <button type="button" class="ctl-stop" id="ctl-stop" hidden>ZATRZYMAJ OUTREACH</button>
+      <p class="ctl-stopped" id="ctl-stopped" hidden>■ OUTREACH ZATRZYMANY</p>
+      <div class="ctl-rows" id="ctl-rows"><p class="muted">Wczytywanie sterowania…</p></div>
+      <p class="ctl-info muted" id="ctl-info" role="status"></p>
+      <div id="ctl-readiness"></div>
+    </section>
+
+    <section class="c360-panel" id="panel-firmy" role="tabpanel" aria-labelledby="tab-firmy" data-panel="firmy">
+      <section class="kpis kpis-six" aria-label="Przegląd">
+      <button type="button" class="kpi kpi-btn" data-kpi=""><span class="kpi-label">Wszystkie firmy</span><strong id="kpi-total">–</strong></button>
+      <button type="button" class="kpi kpi-btn" data-kpi="AUDIT_COMPLETED"><span class="kpi-label">Z audytem</span><strong id="kpi-audited">–</strong></button>
+      <button type="button" class="kpi kpi-btn" data-kpi="HUMAN_APPROVAL_PENDING"><span class="kpi-label">Do decyzji</span><strong id="kpi-approval">–</strong></button>
+      <button type="button" class="kpi kpi-btn" data-kpi="WEBSITE_NOT_FOUND"><span class="kpi-label">Brak strony WWW</span><strong id="kpi-nowebsite">–</strong></button>
+      <button type="button" class="kpi kpi-btn" data-kpi="FACEBOOK_ONLY"><span class="kpi-label">Tylko Facebook</span><strong id="kpi-fbonly">–</strong></button>
+      <button type="button" class="kpi kpi-btn" data-kpi="MESSAGE_READY"><span class="kpi-label">Wiadomość gotowa</span><strong id="kpi-offer">–</strong></button>
+    </section>
+      <div class="attn-bar" id="attn-bar" hidden><span id="attn-text">–</span><button type="button" class="ghost small" id="attn-open">OTWÓRZ MOJE ZADANIA</button></div>
+      <div id="results" class="results-anchor">
+        <form id="filters" class="filters" autocomplete="off">
+      <label class="field grow"><span>Szukaj</span><input id="f-q" type="search" placeholder="vornvex, strona, numer CH lub miasto" maxlength="100"></label>
+      <label class="field"><span>Status</span>
+        <select id="f-status"><option value="">Wszystkie</option><option value="PENDING">Czeka na decyzję</option><option value="APPROVED">Zatwierdzone</option><option value="REJECTED">Odrzucone</option><option value="READY">Gotowe do przeglądu</option><option value="OFFER">Wiadomość gotowa</option><option value="CONFLICT">Konflikt / duplikat</option></select></label>
+      <label class="field"><span>Strona WWW</span>
+        <select id="f-website"><option value="">Wszystkie</option><option value="yes">Ma stronę</option><option value="confirmed">Weryfikacja: potwierdzona</option><option value="review">Weryfikacja: do sprawdzenia</option><option value="unverified">Niezweryfikowana</option><option value="notfound">Brak strony</option><option value="unknown">Nieznane</option><option value="weak">Słaba strona</option></select></label>
+      <label class="field"><span>Facebook</span>
+        <select id="f-facebook"><option value="">Wszystkie</option><option value="yes">Ma Facebooka</option><option value="only">Tylko Facebook</option><option value="no">Bez Facebooka</option></select></label>
+      <label class="field"><span>Audyt</span>
+        <select id="f-audit"><option value="">Wszystkie</option><option value="done">Z audytem</option><option value="none">Bez audytu</option><option value="A">Ocena A</option><option value="B">Ocena B</option><option value="C">Ocena C</option><option value="D">Ocena D</option><option value="E">Ocena E</option><option value="F">Ocena F</option></select></label>
+      <label class="field"><span>Typ leada</span>
+        <select id="f-lead"><option value="">Wszystkie</option><option value="audit">Audyt strony</option><option value="build">Budowa strony</option><option value="high">Wysoki wynik leada</option><option value="none">Bez oceny leada</option></select></label>
+      <label class="field"><span>Pakiet</span>
+        <select id="f-package"><option value="">Wszystkie</option><option value="rescue">Rescue</option><option value="rebuild">Rebuild</option><option value="growth">Growth</option><option value="optimise">Optimise</option><option value="protect">Protect</option><option value="none">Bez pakietu</option></select></label>
+      <label class="field"><span>Źródło</span>
+        <select id="f-source"><option value="">Wszystkie</option><option value="linkaro">LINKARO</option><option value="discovery">Discovery</option><option value="growth">Lead Growth v2</option><option value="tidyrow">Audyt Tidyrow</option></select></label>
+      <label class="field"><span>Widok</span>
+        <select id="f-view"><option value="">Firmy zakwalifikowane</option><option value="NO_CONTACT_CANDIDATE">Diagnostyka: kandydaci bez kontaktu</option><option value="NEEDS_ENRICHMENT">Diagnostyka: do uzupełnienia</option><option value="REJECTED">Odrzucone</option><option value="DELETED">Usunięte</option></select></label>
+      <button type="button" id="f-reset" class="ghost">Wyczyść wszystkie</button>
+    </form>
+        <div id="active-filters" class="active-filters" aria-label="Aktywne filtry"></div>
+        <p id="result-line" class="result-line muted" aria-live="polite" tabindex="-1"></p>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" hidden></div>
+
+    <nav class="pager" aria-label="Strony">
+      <button type="button" id="prev" class="ghost">← Poprzednia</button>
+      <span id="page-info" class="muted"></span>
+      <button type="button" id="next" class="ghost">Następna →</button>
+    </nav>
+      </div>
+    </section>
+
+    <section class="c360-panel" id="panel-zadania" role="tabpanel" aria-labelledby="tab-zadania" data-panel="zadania" hidden>
+      <div class="workq-head"><h2 class="workq-title">Moje zadania</h2><span class="muted workq-sub">Co czeka na Ciebie. Kliknij nazwę firmy, aby otworzyć jej kartę; kafelek przenosi do listy firm.</span></div>
+      <div id="urgent-intent" class="urgent-intent"></div>
+      <section class="msgq" aria-label="Client Inbox">
+        <div class="nextq-head"><h3 class="nextq-title">Wiadomości od klientów (Client Inbox)</h3><span class="muted nextq-sub" id="inbox-sum">– </span></div>
+        <div id="inbox-list"></div>
+      </section>
+      <section class="msgq" aria-label="Wiadomości wymagające Ciebie">
+        <div class="nextq-head"><h3 class="nextq-title">Wiadomości wymagające Ciebie</h3><span class="muted nextq-sub" id="msgq-sum">– </span></div>
+        <div id="msgq-list" class="ready-grid"></div>
+      </section>
+      <details id="decide" class="decide">
+        <summary>Wyjątki: leady wymagające człowieka <span class="muted">· tylko słabe dowody; reszta idzie sama.</span></summary>
+        <div id="decide-list" class="decide-list"></div>
+      </details>
+      <details id="ready" class="decide">
+        <summary>LINKARO · kontakt z firmami (osobny proces) <span class="muted" id="ready-sum">· wczytywanie…</span></summary>
+        <p id="config-list" class="config-list"></p>
+        <details class="legal-questions">
+          <summary>LINKARO: pytania otwarte (8)</summary>
+          <p class="sub">Dotyczy własnych wysyłek LINKARO. Obejmuje je akceptacja polityki tylko z zaznaczonym polem LINKARO. Żaden przełącznik nie jest dowodem zgody prawnej. Pytanie 8 (37 już wysłanych wiadomości) jest nadal otwarte i akceptacja polityki go nie rozstrzyga.</p>
+          <ol>
+            <li>Zimny e-mail do Ltd/LLP (adres ogólny i imienny): czy wolno i na jakiej podstawie (PECR, UK GDPR)?</li>
+            <li>Jednoosobowe działalności i spółki osobowe: czy w ogóle bez zgody?</li>
+            <li>Czy adres z publicznej strony wystarcza; jak dokumentować pochodzenie i LIA?</li>
+            <li>Czy wypis przez mailto wystarcza; termin realizacji?</li>
+            <li>Jakie informacje o prywatności muszą być w pierwszej wiadomości?</li>
+            <li>Telefon (TPS/CTPS), formularze, Facebook: osobne zasady?</li>
+            <li>Ile przypomnień i po jakim czasie?</li>
+            <li>Ocena 37 już wysłanych wiadomości (w tym nocnych); czy byli wśród nich jednoosobowi przedsiębiorcy?</li>
+          </ol>
+        </details>
+        <h3 class="nextq-title">Treści LINKARO</h3>
+        <div id="content-list" class="decide-list"></div>
+        <h3 class="nextq-title">Firmy</h3>
+        <div id="ready-list" class="decide-list"></div>
+      </details>
+      <div class="nextq" aria-label="Moje następne akcje">
+        <div class="nextq-head"><h3 class="nextq-title">Moje następne akcje</h3><span class="muted nextq-sub" id="nextq-sum">–</span></div>
+        <div id="nextq-list" class="nextq-list"><p class="muted">Wczytywanie…</p></div>
+      </div>
+      <div class="workq-items">
+        <button type="button" class="wq" id="wq-decide-btn"><strong id="wq-approval">–</strong><span>Leady do decyzji</span></button>
+        <button type="button" class="wq kpi-btn" data-kpi="REAUDIT_DUE"><strong id="wq-reaudit">–</strong><span>Prace wykonane, ponowny audyt</span></button>
+        <button type="button" class="wq" id="wq-intent-btn"><strong id="wq-intent">–</strong><span>Sygnały wysokiej intencji</span></button>
+      </div>
+      <details id="decide"
+      <details class="lib" id="contracts-lib"><summary>Umowy – wzory Tidyrow <span class="muted" id="lib-status">· wczytywanie…</span></summary><div id="lib-template"></div><ul id="lib-list" class="lib-list"></ul></details>
+    </section>
+
+    <section class="c360-panel" id="panel-gotowe" role="tabpanel" aria-labelledby="tab-gotowe" data-panel="gotowe" hidden>
+      <header class="ready-head">
+        <h2 class="workq-title">Gotowe wiadomości</h2>
+        <p class="ready-count" id="ready-msg-sum">–</p>
+        <p class="ready-note">System sprawdził te wiadomości. Nie wymagają Twojej akceptacji.<br>Możesz je opcjonalnie podejrzeć lub oznaczyć „Do weryfikacji”.</p>
+        <div class="ready-filters" id="ready-filters" role="group" aria-label="Filtr wiadomości"></div>
+      </header>
+      <div id="ready-msg-list" class="ready-grid"></div>
+    </section>
+
+    <section class="c360-panel" id="panel-intencje" role="tabpanel" aria-labelledby="tab-intencje" data-panel="intencje" hidden>
+      <details id="intent" class="intent" open>
+      <summary><span class="intent-title">Skrzynka intencji</span><span id="intent-count" class="pill">–</span><span class="muted intent-hint">Osoby szukające strony, SEO lub rezerwacji online. Dodawane ręcznie; nic nie jest publikowane.</span></summary>
+      <h3 class="nextq-title">DODAJ POST / LINK Z FACEBOOKA</h3>
+      <form id="intent-form" class="intent-form" autocomplete="off">
+        <textarea id="intent-text" rows="3" maxlength="4000" required placeholder="Wklej treść posta (bez nazwisk autorów)"></textarea>
+        <div class="intent-row">
+          <select id="intent-source" aria-label="Źródło"><option value="facebook_group">Grupa na Facebooku</option><option value="reddit">Reddit</option><option value="nextdoor">Nextdoor</option><option value="x">X</option><option value="instagram">Instagram</option><option value="manual">Inne / ręcznie</option></select>
+          <input id="intent-url" type="url" maxlength="500" placeholder="Adres posta (https, opcjonalnie)" aria-label="Adres posta">
+          <input id="intent-source-url" type="url" maxlength="500" placeholder="Adres grupy / strony (opcjonalnie)" aria-label="Adres źródła" list="intent-watch-urls">
+          <datalist id="intent-watch-urls"></datalist>
+          <input id="intent-business" type="text" maxlength="120" placeholder="vornvex – dane publiczne (opcjonalnie)" aria-label="Nazwa firmy">
+          <input id="intent-business-url" type="url" maxlength="500" placeholder="Strona firmy (opcjonalnie)" aria-label="Strona firmy">
+          <input id="intent-author" type="text" maxlength="120" placeholder="Autor, jeśli publiczny (opcjonalnie)" aria-label="Autor">
+          <input id="intent-location" type="text" maxlength="80" placeholder="Miejscowość (opcjonalnie)" aria-label="Miejscowość">
+          <button type="submit" class="ghost approve">Oceń i dodaj</button>
+          <span id="intent-status" class="action-status" role="status"></span>
+          <button type="button" id="intent-for" class="chip linkish" hidden title="Kliknij, aby usunąć powiązanie"></button>
+        </div>
+      </form>
+      <div class="phone-tools">
+        <button type="button" id="phone-link" class="ghost">Połącz telefon</button>
+        <span id="phone-status" class="action-status" role="status"></span>
+        <img id="phone-qr" class="phone-qr" alt="Kod QR do sparowania telefonu" hidden>
+        <ul id="phone-devices" class="phone-devices"></ul>
+      </div>
+      <details class="watch-box" id="watch-box"><summary>FACEBOOK GROUP INTENT — ręczna watchlista <span id="watch-count" class="pill">–</span></summary>
+        <p class="muted">Tylko zakładki do ręcznego przeglądania. Aplikacja niczego z nich nie czyta. To nie jest Facebook Business Discovery.</p>
+        <form id="watch-form" class="intent-form" autocomplete="off">
+          <textarea id="watch-urls" rows="3" required placeholder="Adresy Facebooka, po jednym w wierszu" aria-label="Adresy źródeł"></textarea>
+          <div class="intent-row"><input id="watch-label" type="text" maxlength="120" placeholder="Nazwa (przy jednym adresie)" aria-label="Nazwa źródła"><button type="submit" class="ghost approve">Dodaj do listy</button><span id="watch-status" class="action-status" role="status"></span></div>
+        </form>
+        <ul id="watch-list" class="watch-list"></ul>
+      </details>
+      <div id="intent-sources" class="intent-sources"></div>
+      <div id="intent-list" class="intent-list"></div>
+    </details>
+    </section>
+
+    <section class="c360-panel" id="panel-zrodla" role="tabpanel" aria-labelledby="tab-zrodla" data-panel="zrodla" hidden>
+      <h2 class="workq-title">Źródła i automat</h2>
+      <div class="automation" id="automation">
+        <span class="auto-dot" id="auto-dot"></span>
+        <span id="auto-text" class="auto-text">Stan automatu…</span>
+        <button type="button" class="ghost" id="auto-run" disabled>Uruchom przekazanie teraz</button>
+        <span id="auto-auth-note" class="auth-note">Ręczne uruchomienie wymaga autoryzacji. Automat działa co 15 minut.</span>
+        <span id="auto-status" class="action-status" role="status"></span>
+      </div>
+      <div class="workq-items audit-queue" aria-label="Kolejka audytów">
+        <button type="button" class="wq kpi-btn" data-kpi="AWAITING_HANDOFF"><strong id="wq-handoff">–</strong><span>Zatwierdzone, czekają na przekazanie</span></button>
+        <button type="button" class="wq kpi-btn" data-kpi="AUDIT_IN_PROGRESS"><strong id="wq-progress">–</strong><span>Audyt w toku</span></button>
+        <button type="button" class="wq kpi-btn warn" data-kpi="AUDIT_NEEDS_ATTENTION"><strong id="wq-attention">–</strong><span>Audyt wymaga uwagi</span></button>
+      </div>
+      <details class="auto-runs-box"><summary>Ostatnie przebiegi przekazania</summary><ul id="auto-runs" class="auto-runs"></ul></details>
+      <details class="src-box" id="sources-box" open hidden><summary>Źródła</summary><section id="sources" class="sources" aria-label="Źródła danych"></section></details>
+    </section>
+  </main>
+  <button type="button" id="to-top" class="to-top" hidden aria-label="Wróć do początku aktywnej zakładki">DO GÓRY</button>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <aside id="drawer" class="drawer drawer-wide" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <button type="button" id="drawer-close" class="close" aria-label="Zamknij szczegóły">×</button>
+    <div id="drawer-body"></div>
+  </aside>
+</body>
+</html>

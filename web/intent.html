@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Intencje · Tidyrow</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/company360.css">
+  <script src="/intent-card.js" defer></script>
+  <script src="/intent.js" defer></script>
+</head>
+<body class="intent-page">
+  <main class="intent-main">
+    <header class="intent-top">
+      <h1>Intencje</h1>
+      <p id="phone-state" class="sub" role="status">Łączenie…</p>
+    </header>
+    <div class="phone-tools">
+      <button type="button" id="push-on" class="ghost" hidden>Włącz powiadomienia</button>
+      <button type="button" id="push-test" class="ghost" hidden>Testowy alert</button>
+      <span id="phone-status" class="action-status" role="status"></span>
+    </div>
+    <div id="urgent-intent" class="urgent-intent"></div>
+    <div id="intent-list"></div>
+  </main>
+</body>
+</html>

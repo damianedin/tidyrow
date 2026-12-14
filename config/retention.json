@@ -1,0 +1,16 @@
+{
+  "apply_enabled": true,
+  "scheduled_apply": true,
+  "backups": {
+    "days": 90,
+    "keep_newest": 5,
+    "folders": [
+      "example/linkaro-backups",
+      "C:/example/tidyrow-source/data/daily-backups",
+      "C:/example/backups/linkaro-postgres",
+      "C:/example/backups/linkaro-web-mysql",
+      "C:/example/backups/n8n-tidyrow",
+      "C:/example/backups/tidyrow-db"
+    ]
+  }
+}

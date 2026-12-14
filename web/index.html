@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Audit Desk · Tidyrow</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Przejdź do listy</a>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+        <rect width="512" height="512" rx="110" fill="#173a5c"/>
+        <rect x="118" y="142" width="196" height="52" rx="26" fill="#2E4D6B" transform="rotate(-8 216 168)"/>
+        <rect x="150" y="230" width="230" height="52" rx="26" fill="#4C7A9E" transform="rotate(5 265 256)"/>
+        <rect x="118" y="318" width="276" height="52" rx="26" fill="#2EC4B6"/>
+      </svg>
+      <div>
+        <h1>Audit Desk</h1>
+        <p id="sync-line" class="muted">Wczytywanie…</p>
+      </div>
+    </div>
+    <div class="top-nav">
+      <nav class="apps" aria-label="Aplikacje">
+        <a class="app-tab" href="/" aria-current="page">Audit Desk</a>
+        <a class="app-tab" href="/company360">Company 360</a>
+      </nav>
+      <nav class="tabs" aria-label="Widoki">
+        <button type="button" class="tab" data-view="firms" aria-current="page">Firmy</button>
+        <button type="button" class="tab" data-view="audits">Wszystkie audyty</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="kpis" aria-label="Przegląd">
+      <div class="kpi"><span class="kpi-label">Firmy</span><strong id="kpi-firms">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Z audytem</span><strong id="kpi-audited">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Średni wynik</span><strong id="kpi-average">–</strong></div>
+      <div class="kpi"><span class="kpi-label">W kolejce</span><strong id="kpi-queue">–</strong></div>
+      <div class="kpi kpi-wide">
+        <span class="kpi-label">Oceny <span class="muted">(kliknij, aby filtrować)</span></span>
+        <div id="grade-bar" class="grade-bar" role="group" aria-label="Rozkład ocen"></div>
+      </div>
+    </section>
+
+    <form id="filters" class="filters" autocomplete="off">
+      <label class="field grow"><span>Szukaj</span><input id="f-q" type="search" placeholder="vornvex lub strona" maxlength="100"></label>
+      <label class="field"><span>Ocena</span>
+        <select id="f-grade"><option value="">Wszystkie</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option value="none">Bez wyniku</option></select></label>
+      <label class="field"><span>Status</span>
+        <select id="f-status"><option value="">Wszystkie</option></select></label>
+      <label class="field"><span>Miasto</span><select id="f-city"><option value="">Wszystkie</option></select></label>
+      <label class="field"><span>Branża</span><select id="f-sector"><option value="">Wszystkie</option></select></label>
+      <label class="field" id="sort-field"><span>Kolejność</span>
+        <select id="f-sort"><option value="score_asc">Najsłabsze najpierw</option><option value="score_desc">Najmocniejsze najpierw</option><option value="date_desc">Najnowszy audyt</option><option value="name">Nazwa A–Z</option></select></label>
+      <label class="field"><span>Źródło</span><select id="f-source"><option value="">Wszystkie</option><option value="linkaro">LINKARO</option><option value="local_verified">Lokalnie zweryfikowane</option></select></label>
+      <label class="field"><span>Przegląd</span><select id="f-review"><option value="">Wszystkie</option><option value="1">Wymaga przeglądu</option><option value="suggested">Sugerowany przegląd</option></select></label>
+      <button type="button" id="f-reset" class="ghost">Wyczyść</button>
+    </form>
+
+    <p id="result-line" class="result-line muted" aria-live="polite"></p>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" hidden></div>
+
+    <nav class="pager" aria-label="Strony">
+      <button type="button" id="prev" class="ghost">← Poprzednia</button>
+      <span id="page-info" class="muted"></span>
+      <button type="button" id="next" class="ghost">Następna →</button>
+    </nav>
+  </main>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <button type="button" id="drawer-close" class="close" aria-label="Zamknij szczegóły">×</button>
+    <div id="drawer-body"></div>
+  </aside>
+</body>
+</html>
