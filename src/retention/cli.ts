@@ -85,7 +85,7 @@ if (restore) {
     mkdirSync('data/retention', { recursive: true });
     const copy = `data/retention/company360-${Date.now()}.sqlite`;
     const source = new DatabaseSync(sqlitePath);
-    source.exec(`PRAGMA busy_timeout = 10000; VACUUM INTO '${copy}'`);
+    source.exec(`PRAGMA busy_timeout = 10000; VACUUM INTO '${copy.replace(/'/g, "''")}'`);
     source.close();
     if (!integrity(copy)) throw new Error('BACKUP FAIL: Company 360');
   }
