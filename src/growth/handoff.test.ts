@@ -22,11 +22,11 @@ const firm = (n: number, website: string) => ({
 function exportOf(): HandoffExport {
   return {
     version: 1,
-    file: { version: 1, firms: [firm(1, 'https://dundun.fictional/'), firm(2, 'https://www.vextal.fictional/contact'), firm(3, 'https://keldun.fictional/')] },
+    file: { version: 1, firms: [firm(1, 'https://spardun.fictional/'), firm(2, 'https://www.vextal.fictional/contact'), firm(3, 'https://treydun.fictional/')] },
     audit: [
-      { lead_id: '1', firm_id: ID(1), website: 'https://dundun.fictional/', lead: lead(1, 'https://dundun.fictional/') as never },
+      { lead_id: '1', firm_id: ID(1), website: 'https://spardun.fictional/', lead: lead(1, 'https://spardun.fictional/') as never },
       { lead_id: '2', firm_id: ID(2), website: 'https://www.vextal.fictional/contact', lead: lead(2, 'https://www.vextal.fictional/contact') as never },
-      { lead_id: '3', firm_id: ID(3), website: 'https://keldun.fictional/', lead: lead(3, 'https://keldun.fictional/') as never },
+      { lead_id: '3', firm_id: ID(3), website: 'https://treydun.fictional/', lead: lead(3, 'https://treydun.fictional/') as never },
     ],
     websiteBuild: [{ lead_id: '4', lead: lead(4, null) as never }],
     skipped: [],
@@ -58,7 +58,7 @@ test('growth handoff: approved leads → dedup → import → audit → pricing 
   const db = openDatabase(':memory:');
   // Istniejąca firma z domeną leada 2 oraz alias leada 3 na firmę 50 (np. po promocji w LINKARO).
   upsertFirm(db, { firm_id: ID(40), company_name: 'Existing', website: 'https://vextal.fictional/', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' } as never, NOW);
-  upsertFirm(db, { firm_id: ID(50), company_name: 'Aliased', website: 'https://zandun.fictional/', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' } as never, NOW);
+  upsertFirm(db, { firm_id: ID(50), company_name: 'Aliased', website: 'https://ulmdun.fictional/', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' } as never, NOW);
   db.prepare('DELETE FROM audit_queue').run();
   assert.equal(addFirmAlias(db, ID(3), ID(50), { apply: true, createdBy: 'test', nowIso: NOW }).ok, true);
   const audits = fakeAudits(db);
@@ -110,7 +110,7 @@ test('growth handoff (regression 11.12 E2E): one run completes both audit stages
     ? { ok: true as const, status: 200, url, redirects: 0, elapsedMs: 300, ttfbMs: 300, contentType: 'text/html', body: '<html><title>Lead</title><body>hello</body></html>' }
     : { ok: true as const, status: 404, url, redirects: 0, elapsedMs: 10, ttfbMs: 300, contentType: 'text/html', body: '' };
   const fetcher = { async fetchRaw(url: URL) { return page(url); } };
-  const only = (): HandoffExport => ({ ...exportOf(), file: { version: 1, firms: [firm(1, 'https://dundun.fictional/')] }, audit: [exportOf().audit[0]!], websiteBuild: [] });
+  const only = (): HandoffExport => ({ ...exportOf(), file: { version: 1, firms: [firm(1, 'https://spardun.fictional/')] }, audit: [exportOf().audit[0]!], websiteBuild: [] });
   let pageSpeedUp = false;
   const runAudits = (limit: number) => runBatch(db, fetcher, { limit, pageSpeed: async () => (pageSpeedUp
     ? { ok: true, value: { score: 72, lcp: '2.1 s', speed_index: '3 s', cls: '0', tbt: '100 ms' } }
@@ -144,7 +144,7 @@ test('post-audit lead intelligence (11.12): complete audit → Pricing Engine pa
     ? { ok: true as const, status: 200, url, redirects: 0, elapsedMs: 300, ttfbMs: 300, contentType: 'text/html', body: '<html><title>Lead</title><body>hello</body></html>' }
     : { ok: true as const, status: 404, url, redirects: 0, elapsedMs: 10, ttfbMs: 300, contentType: 'text/html', body: '' };
   const fetcher = { async fetchRaw(url: URL) { return page(url); } };
-  const payload = (): HandoffExport => ({ ...exportOf(), file: { version: 1, firms: [firm(1, 'https://dundun.fictional/')] }, audit: [exportOf().audit[0]!], websiteBuild: [exportOf().websiteBuild[0]!] });
+  const payload = (): HandoffExport => ({ ...exportOf(), file: { version: 1, firms: [firm(1, 'https://spardun.fictional/')] }, audit: [exportOf().audit[0]!], websiteBuild: [exportOf().websiteBuild[0]!] });
   const run = async (pageSpeed: Parameters<typeof runBatch>[2]['pageSpeed']) => {
     const db = openDatabase(':memory:');
     const report = await runGrowthHandoff(db, { fetchExport: async () => payload(), runAudits: (limit) => runBatch(db, fetcher, { limit, pageSpeed }), nowIso: () => new Date().toISOString() }, { apply: true });

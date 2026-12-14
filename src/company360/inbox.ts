@@ -153,7 +153,7 @@ function suggestion(db: DatabaseSync, record: Company360, input: InboundInput, a
   const text = [`Hello ${name} team,`, '', body.line, '', 'Kind regards,', 'Oskar', 'Tidyrow'].join('\n');
   const facts: ReviewFacts = { kind: 'reply', company_names: [name], website_host: null, audit: null, confirmed_findings: [], unconfirmed_findings: [], explanation_lines: [], price: null, pre_audit_price: null } as ReviewFacts;
   const verdict = reviewCommunication(subject, text, facts).verdict;
-  return { subject, text, verdict, ready: body.ready && verdict === 'READY_FOR_DAMIAN_REVIEW' };
+  return { subject, text, verdict, ready: body.ready && verdict === 'READY_FOR_OSKAR_REVIEW' };
 }
 
 /** Skutki intencji: wyłącznie istniejące zapisy (lejek, „nie kontaktuj”). Zwraca opis przejścia albo powód decyzji człowieka. */
@@ -230,7 +230,7 @@ export interface InboundItem {
   id: number; brand: 'TIDYROW' | 'LINKARO'; from_address: string; from_name: string | null; subject: string; text: string; received_at: string;
   company_key: string | null; match_method: string | null; classification: Classification; confidence: number; summary: string; return_date: string | null;
   action: string; needs_damian: boolean; handled: boolean; attachments: { name: string; type: string; size: number }[];
-  reply: { subject: string; text: string; review: string; status: 'CONTENT_READY' | 'NEEDS_DAMIAN' } | null;
+  reply: { subject: string; text: string; review: string; status: 'CONTENT_READY' | 'NEEDS_OSKAR' } | null;
 }
 
 /** Widok = wiersz + ostatnie decyzje człowieka (dopasowanie, klasyfikacja, „załatwione”). */
@@ -246,7 +246,7 @@ export function listInbound(db: DatabaseSync, limit = 200): InboundItem[] {
       company_key: latest('MATCH') ?? row.company_key, match_method: latest('MATCH') ? 'MANUAL' : row.match_method,
       classification, confidence: latest('CLASSIFY') ? 1 : row.confidence, summary: SUMMARY[classification], return_date: row.return_date,
       action: latest('ACTION') ?? row.action, needs_damian: !handled && (latest('NEEDS') ?? String(row.needs_damian)) === '1', handled, attachments: JSON.parse(row.attachments),
-      reply: row.reply_text && !latest('CLASSIFY') ? { subject: row.reply_subject, text: row.reply_text, review: row.reply_review, status: row.reply_ready ? 'CONTENT_READY' : 'NEEDS_DAMIAN' } : null,
+      reply: row.reply_text && !latest('CLASSIFY') ? { subject: row.reply_subject, text: row.reply_text, review: row.reply_review, status: row.reply_ready ? 'CONTENT_READY' : 'NEEDS_OSKAR' } : null,
     };
   });
 }
@@ -313,7 +313,7 @@ export function replyAction(base: NextAction, reply: InboundItem): NextAction | 
   if (reply.classification === 'BOUNCE') return make('EMAIL_BOUNCED', 'ADRES NIE DZIAŁA — NIE WYSYŁAĆ', true, 'Poczta wróciła: ten adres nie dostanie już wiadomości.');
   if (reply.classification === 'WRONG_RECIPIENT' && !reply.handled) return make('WRONG_RECIPIENT', 'ZNAJDŹ WŁAŚCIWY KONTAKT', true, 'Klient wskazuje, że to nie ten odbiorca.');
   if (reply.classification === 'OUT_OF_OFFICE') return make('OUT_OF_OFFICE', 'POZA BIUREM — CZEKAMY NA POWRÓT', false, 'Automatyczna odpowiedź. Nie jest odpowiedzią klienta i nie tworzy szkicu.');
-  if (reply.needs_damian) return make('REPLY_NEEDS_DAMIAN', 'PRZEJRZYJ ODPOWIEDŹ', true, reply.action);
+  if (reply.needs_damian) return make('REPLY_NEEDS_OSKAR', 'PRZEJRZYJ ODPOWIEDŹ', true, reply.action);
   if (!reply.handled && reply.reply?.status === 'CONTENT_READY') return make('REPLY_READY', 'ODPOWIEDŹ GOTOWA — CZEKA NA WYSŁANIE', false, 'Odpowiedź przeszła Communication Review.');
   if (!reply.handled && reply.classification !== 'UNRELATED') return make('REPLY_ACTION', 'ODPOWIEDZ NA WIADOMOŚĆ KLIENTA', true, reply.action);
   return null;

@@ -12,6 +12,29 @@ const base: NextActionInput = {
 const freeze = <T>(value: T): T => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 const next = (patch: Partial<NextActionInput>) => nextAction(freeze({ ...structuredClone(base), ...patch }));
 
+test('MESSAGE_READY needs the e-mail itself verified: a verified phone alone does not make the e-mail ready', () => {
+  const sendReady = { readiness: 'CONTACT_READY' as const, reason: 'ok', email_verified: true, send_block: null };
+  assert.equal(next({ first_status: 'CONTENT_READY', first_window: 'READY_FOR_QUEUE', contact: sendReady }).code, 'MESSAGE_READY', 'control: verified e-mail is ready');
+  assert.equal(next({ first_status: 'CONTENT_READY', first_window: 'READY_FOR_QUEUE', contact: { ...sendReady, email_verified: false } }).code, 'CONTACT_MISSING', 'e-mail only probable');
+});
+
+test('MESSAGE_READY means the message is in the send queue: inside the review window it is a system wait, not a task', () => {
+  const sendReady = { readiness: 'CONTACT_READY' as const, reason: 'ok', email_verified: true, send_block: null };
+  const waiting = next({ first_status: 'CONTENT_READY', first_window: 'OPTIONAL_OSKAR_REVIEW', contact: sendReady });
+  assert.equal(waiting.code, 'REVIEW_WINDOW');
+  assert.equal(waiting.actor, 'automat');
+  assert.notEqual(waiting.code, 'MESSAGE_READY');
+});
+
+test('a policy block (previous contact, unclear recipient) is never MESSAGE_READY and never a task for a legitimate contact', () => {
+  const sendReady = { readiness: 'CONTACT_READY' as const, reason: 'ok', email_verified: true };
+  const prior = next({ first_status: 'CONTENT_READY', contact: { ...sendReady, send_block: { result: 'ALREADY_CONTACTED', reason: 'LINKARO już wysłało' } } });
+  assert.equal(prior.code, 'SEND_BLOCKED');
+  assert.notEqual(prior.task, 'TASK');
+  const review = next({ first_status: 'CONTENT_READY', contact: { ...sendReady, send_block: { result: 'COMPLIANCE_REVIEW_REQUIRED', reason: 'typ odbiorcy nieustalony' } } });
+  assert.equal(review.code, 'COMPLIANCE_REVIEW');
+});
+
 test('next action: one recommendation from existing facts; human decisions vs waiting; navigation only, nothing sent', () => {
   const lead = next({ lead: { ...base.lead!, status: 'pending' }, in_tidyrow: false, audit: null, post_audit: null, offer_ready: false });
   assert.deepEqual([lead.code, lead.priority, lead.group, lead.button?.section, lead.requires_admin], ['REVIEW_LEAD', 'ACTION_REQUIRED', 'DECYZJE', 'decision', true]);
@@ -64,4 +87,13 @@ test('jedna bramka: A–C dochodzą same do wiadomości, D wyjątek, E brak kont
   assert.equal(code({ lead: pending, contact: { readiness: 'CONTACT_NOT_FOUND', reason: 'brak' } }), 'FIND_CONTACT', 'E');
   assert.equal(code({ contact: ready, hold: 'DO_NOT_CONTACT' }), 'DO_NOT_CONTACT');
   assert.equal(code({ contact: ready, hold: 'DEFERRED' }), 'DEFERRED');
+});
+
+test('unresolved recipient type: NO SEND, a system hold (not a Oskar task), never MESSAGE_READY or READY_FOR_QUEUE', () => {
+  const sendReady = { readiness: 'CONTACT_READY' as const, reason: 'ok', email_verified: true, send_block: { result: 'UNRESOLVED_RECIPIENT', reason: 'Nie udało się wiarygodnie ustalić typu odbiorcy. Kontakt automatyczny jest wstrzymany.' } };
+  const held = next({ first_status: 'CONTENT_READY', first_window: 'READY_FOR_QUEUE', contact: sendReady });
+  assert.equal(held.code, 'UNRESOLVED_RECIPIENT');
+  assert.equal(held.actor, 'automat');
+  assert.equal(held.task, 'BLOCKED');
+  assert.match(held.why, /Kontakt automatyczny jest wstrzymany/);
 });

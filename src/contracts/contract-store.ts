@@ -116,9 +116,9 @@ export function accessStatuses(db: DatabaseSync, firmId: string): { statuses: Pa
 
 const PARTY = () => process.env.TIDYROW_CONTRACT_PARTY?.trim() || null;
 /** Dane prawne strony umowy (TIDYROW). Bez nich nie powstaje finalny dokument; audyty, leady i komunikacja działają normalnie. */
-export const legalEntity = (): { status: 'PROVIDED' | 'NEEDS_DAMIAN'; needed: string[] } => PARTY()
+export const legalEntity = (): { status: 'PROVIDED' | 'NEEDS_OSKAR'; needed: string[] } => PARTY()
   ? { status: 'PROVIDED', needed: [] }
-  : { status: 'NEEDS_DAMIAN', needed: ['pełna prawna nazwa podmiotu', 'adres umowny / fakturowy', 'pozostałe wymagane dane strony'] };
+  : { status: 'NEEDS_OSKAR', needed: ['pełna prawna nazwa podmiotu', 'adres umowny / fakturowy', 'pozostałe wymagane dane strony'] };
 const renderDraft = (db: DatabaseSync, sow: StatementOfWork, commitment: boolean) =>
   renderContract(sow, { active: versionApproved(db, 'contract', sow.template.hash), commitment, party: PARTY() });
 

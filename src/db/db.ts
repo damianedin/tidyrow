@@ -554,7 +554,7 @@ export const MIGRATIONS: readonly string[] = [
     id INTEGER PRIMARY KEY,
     company_key TEXT NOT NULL,
     kind TEXT NOT NULL,
-    event TEXT NOT NULL CHECK (event IN ('SYSTEM_APPROVED', 'REVIEW_REQUESTED', 'RELEASED', 'FINAL_APPROVED', 'NEEDS_DAMIAN')),
+    event TEXT NOT NULL CHECK (event IN ('SYSTEM_APPROVED', 'REVIEW_REQUESTED', 'RELEASED', 'FINAL_APPROVED', 'NEEDS_OSKAR')),
     content_hash TEXT NOT NULL,
     contact_hash TEXT NOT NULL,
     code TEXT NOT NULL,

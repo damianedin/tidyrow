@@ -1,9 +1,11 @@
+import { PILOT_NORMAL } from '../company360/pilot.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase } from '../db/db.js';
 import type { Company360 } from '../company360/aggregate.js';
 import type { ControlState } from '../company360/control.js';
 import { dispatchFirstContact, dispatchFollowUp, type Mailer } from '../company360/dispatch.js';
+import { recordEmailEvidence } from '../company360/email-evidence-fixture.js';
 import type { MessagesView } from '../company360/message-store.js';
 import { parseMail, pollMailbox, setMailState } from '../inbox/mailbox.js';
 import { classify, ingestInbound, type InboundInput } from '../company360/inbox.js';
@@ -14,29 +16,29 @@ import type { PageFetcher } from '../net/fetcher.js';
 
 const record = (name: string, website: string | null): Company360 => ({
   key: `lead:${name}`, name: { legal: name, trading: null }, ids: { ch_number: null, linkaro_company_ids: [], candidate_ids: [], lead_ids: [name], tidyrow_firm_ids: [], aliases: [] },
-  flags: [], data_target: null, manual: null, discovery: { sources: ['brave'] }, next_action: { code: 'MESSAGE_READY' },
-  contact: { email: 'info@mirbren.fictional', website, facebook: null, instagram: null, contact_form: null },
+  flags: [], conflicts: [], removed: false, data_target: null, manual: null, discovery: { sources: ['brave'] }, next_action: { code: 'MESSAGE_READY' },
+  contact: { email: 'info@talbren.fictional', website, facebook: null, instagram: null, contact_form: null },
 }) as unknown as Company360;
 const page = (html: string) => ({ fetchHtml: async (url: URL) => ({ ok: true as const, url, html }) });
-const registry: Registry = async (path) => path === '/company/SC900001' ? { company_name: 'CORBREN LTD', company_status: 'active' }
+const registry: Registry = async (path) => path === '/company/SC900001' ? { company_name: 'MIRBREN LTD', company_status: 'active' }
   : path === '/company/07654321' ? { company_name: 'WEB DESIGNERS LTD', company_status: 'active' } : { items: [] };
 
 test('recipient type: proven by the number on its own website, otherwise stays unknown', async () => {
   assert.deepEqual(registrationNumbers('VAT registration number 123456789. Company number: SC900001'), ['SC900001']);
   const db = openDatabase(':memory:');
-  const proven = record('corbren', 'https://mirbren.fictional');
-  const other = record('Bobs Butchers', 'https://vornros.fictional');
+  const proven = record('mirbren', 'https://talbren.fictional');
+  const other = record('Bobs Butchers', 'https://taldun.fictional');
   await classifyPending(db, [proven], page('<p>Registered in Scotland, company no SC900001</p>'), registry, 10);
   await classifyPending(db, [other], page('<p>Site by Web Designers, company number 07654321</p>'), registry, 10);
   assert.equal(classifySubscriber(db, proven).type, 'CORPORATE');
   assert.equal(classifySubscriber(db, other).type, 'UNKNOWN');
 });
 
-const eml = (body: string) => Buffer.from(`Message-ID: <user97@mirbren.fictional>\r\nIn-Reply-To: <out1@tidyrow.co.uk>\r\nFrom: =?utf-8?q?Jo_Smith?= <info@mirbren.fictional>\r\nSubject: Re: your website\r\nDate: Mon, 2 Mar 2026 10:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${body}\r\n`);
+const eml = (body: string) => Buffer.from(`Message-ID: <user103@talbren.fictional>\r\nIn-Reply-To: <out1@tidyrow.co.uk>\r\nFrom: =?utf-8?q?Jo_Smith?= <info@talbren.fictional>\r\nSubject: Re: your website\r\nDate: Mon, 2 Mar 2026 10:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${body}\r\n`);
 
 test('mailbox: replies are parsed once, the cursor moves, and an opt-out is recognised', async () => {
   const parsed = parseMail(eml('Please do not write to us agai=\r\nn.'));
-  assert.deepEqual([parsed.from, parsed.from_name, parsed.in_reply_to, parsed.text], ['info@mirbren.fictional', 'Jo Smith', '<out1@tidyrow.co.uk>', 'Please do not write to us again.']);
+  assert.deepEqual([parsed.from, parsed.from_name, parsed.in_reply_to, parsed.text], ['info@talbren.fictional', 'Jo Smith', '<out1@tidyrow.co.uk>', 'Please do not write to us again.']);
   assert.equal(classify(parsed, null).classification, 'DO_NOT_CONTACT');
   const db = openDatabase(':memory:');
   const seen: InboundInput[] = [];
@@ -62,13 +64,14 @@ test('every gate blocks sending; with all open one message goes once', async () 
   const db = openDatabase(':memory:');
   const sent: string[] = [];
   const mailer: Mailer = { verify: async () => {}, send: async (mail) => { sent.push(mail.to); return { messageId: '<x@tidyrow>' }; } };
-  const company = record('corbren', 'https://mirbren.fictional');
+  const company = record('mirbren', 'https://talbren.fictional');
   company.ids.ch_number = 'SC900001';
+  recordEmailEvidence(db, company.key, 'info@talbren.fictional');
   const view = () => ({ messages: [{ kind: 'website_review', subject: 'Hello', text: 'Hello team,\n\nText.\n\nKind regards,\nOskar', window: { state: 'READY_FOR_QUEUE' } }] }) as unknown as MessagesView;
   const open = { outreach: true, auto_send: true, business_hours: { open: true, next: null } } as unknown as ControlState;
-  assert.equal((await dispatchFirstContact({ db, records: [], view: (() => ({ messages: [] })) as never, state: null, mailer })).sent, null);
+  assert.equal((await dispatchFirstContact({ pilot: PILOT_NORMAL, db, records: [], view: (() => ({ messages: [] })) as never, state: null, mailer })).sent, null);
   const policy = recordApproval(db, { reviewer: 'A Reviewer', role: 'solicitor', reviewed_at: '2026-01-02', reference: 'REF-1', includes_linkaro: false, document_hash: documentHash(policyDocument()) }, 'Oskar');
-  const run = (state: ControlState | null, extra: object = {}) => dispatchFirstContact({ db, records: [company], view, state, mailer, ...extra });
+  const run = (state: ControlState | null, extra: object = {}) => dispatchFirstContact({ pilot: PILOT_NORMAL, db, records: [company], view, state, mailer, ...extra });
   for (const state of [null, { ...open, outreach: false }, { ...open, auto_send: false }, { ...open, business_hours: { open: false, next: null } }]) assert.equal((await run(state)).sent, null);
   assert.equal((await run(open, { policy: { ...policy, status: 'READY_FOR_REVIEW' } })).sent, null);
   assert.equal((await run(open, { mailer: null })).sent, null);
@@ -82,7 +85,7 @@ test('every gate blocks sending; with all open one message goes once', async () 
 
 test('recipient type: the site itself names the registered company behind its trading name', async () => {
   const db = openDatabase(':memory:');
-  const sabs = record('SABs', 'https://quilros.fictional');
+  const sabs = record('SABs', 'https://mirros.fictional');
   const registryPortall: Registry = async (path) => path === '/company/06791378' ? { company_name: 'PORTALL TRAVEL LIMITED', company_status: 'active' } : { items: [] };
   const html = '<p>SABS Travel Technologies is a trading name of Portall Travel Limited. VAT No. 970 1027 48 | Company Reg No. 6791378</p>';
   await classifyPending(db, [sabs], page(html), registryPortall, 10);
@@ -91,8 +94,8 @@ test('recipient type: the site itself names the registered company behind its tr
 
 test('a negative from an older rule version is checked again; one from the current rules is not repeated', async () => {
   const db = openDatabase(':memory:');
-  const stale = record('corbren', 'https://mirbren.fictional');
-  const current = record('Bobs Butchers', 'https://vornros.fictional');
+  const stale = record('mirbren', 'https://talbren.fictional');
+  const current = record('Bobs Butchers', 'https://taldun.fictional');
   db.prepare('INSERT INTO subscriber_lookups (company_key, outcome, checked_at) VALUES (?, ?, ?)').run(stale.key, 'UNKNOWN_V2', new Date().toISOString());
   db.prepare('INSERT INTO subscriber_lookups (company_key, outcome, checked_at) VALUES (?, ?, ?)').run(current.key, RULES_MARKER, new Date().toISOString());
   const result = await classifyPending(db, [stale, current], page('<p>company no SC900001</p>'), registry, 10);
@@ -103,23 +106,24 @@ test('eligibility is per company: an unknown recipient is skipped and never hold
   const db = openDatabase(':memory:');
   const sent: string[] = [];
   const mailer: Mailer = { verify: async () => {}, send: async (mail) => { sent.push(mail.to); return { messageId: '<y@tidyrow>' }; } };
-  const unknown = record('brendun', 'https://brendun.fictional');
-  const company = record('corbren', 'https://mirbren.fictional');
+  const unknown = record('vexdun', 'https://vexdun.fictional');
+  const company = record('mirbren', 'https://talbren.fictional');
   company.ids.ch_number = 'SC900001';
+  recordEmailEvidence(db, company.key, 'info@talbren.fictional');
   setMailState(db, 'privacy_ok', new Date().toISOString());
   const view = () => ({ messages: [{ kind: 'website_review', subject: 'Hello', text: 'Hello team,\n\nText.\n\nKind regards,\nOskar', window: { state: 'READY_FOR_QUEUE' } }] }) as unknown as MessagesView;
   const open = { outreach: true, auto_send: true, business_hours: { open: true, next: null } } as unknown as ControlState;
   recordApproval(db, { reviewer: 'A Reviewer', role: 'solicitor', reviewed_at: '2026-01-02', reference: 'REF-1', includes_linkaro: false, document_hash: documentHash(policyDocument()) }, 'Oskar');
-  assert.equal((await dispatchFirstContact({ db, records: [unknown, company], view, state: open, mailer })).sent, company.key);
+  assert.equal((await dispatchFirstContact({ pilot: PILOT_NORMAL, db, records: [unknown, company], view, state: open, mailer })).sent, company.key);
   assert.deepEqual(sent, [company.contact.email]);
 });
 
 test('a firm with the same name at the same postcode is classified; a different postcode is not', async () => {
-  const registry = async () => ({ items: [{ title: 'CORBREN LTD', company_number: 'SC900001', company_status: 'active', address: { postal_code: 'EH1 1AA' } }] });
+  const registry = async () => ({ items: [{ title: 'MIRBREN LTD', company_number: 'SC900001', company_status: 'active', address: { postal_code: 'EH1 1AA' } }] });
   const fetcher = {} as PageFetcher;
-  assert.equal((await resolveNumber('corbren', null, fetcher, registry, 'eh11aa'))?.number, 'SC900001');
-  assert.equal(await resolveNumber('corbren', null, fetcher, registry, 'EH2 2BB'), null);
-  assert.equal(await resolveNumber('corbren', null, fetcher, registry, null), null);
+  assert.equal((await resolveNumber('mirbren', null, fetcher, registry, 'eh11aa'))?.number, 'SC900001');
+  assert.equal(await resolveNumber('mirbren', null, fetcher, registry, 'EH2 2BB'), null);
+  assert.equal(await resolveNumber('mirbren', null, fetcher, registry, null), null);
 });
 
 test('owner acceptance: needs every confirmation, is tied to the text, withdraw cancels it, external review sits on top', () => {
@@ -153,25 +157,26 @@ test('follow-ups: the requested audit and a simple reply go once, on the thread;
   const db = openDatabase(':memory:');
   const sent: Array<{ to: string; inReplyTo?: string }> = [];
   const mailer: Mailer = { verify: async () => {}, send: async (mail) => { sent.push({ to: mail.to, inReplyTo: mail.inReplyTo }); return { messageId: `<m${sent.length}@tidyrow>` }; } };
-  const company = record('corbren', 'https://mirbren.fictional');
+  const company = record('mirbren', 'https://talbren.fictional');
+  recordEmailEvidence(db, company.key, 'info@talbren.fictional');
   const open = { outreach: true, auto_send: true, business_hours: { open: true, next: null } } as unknown as ControlState;
   setMailState(db, 'privacy_ok', new Date().toISOString());
   recordApproval(db, { reviewer: 'A Reviewer', role: 'solicitor', reviewed_at: '2026-01-02', reference: 'REF-1', includes_linkaro: false, document_hash: documentHash(policyDocument()) }, 'Oskar');
   db.prepare("INSERT INTO funnel_events (company_key, event, decided_by, created_at) VALUES (?, 'FIRST_CONTACT_SENT', 'system', '2026-01-02'), (?, 'AUDIT_REQUESTED', 'system:inbox', '2026-01-03')").run(company.key, company.key);
-  const audit = { kind: 'audit_report', subject: 'Your website review', text: 'Hello team,\n\nText.\n\nKind regards,\nOskar', status: 'CONTENT_READY', window: { state: 'OPTIONAL_DAMIAN_REVIEW' } };
+  const audit = { kind: 'audit_report', subject: 'Your website review', text: 'Hello team,\n\nText.\n\nKind regards,\nOskar', status: 'CONTENT_READY', window: { state: 'OPTIONAL_OSKAR_REVIEW' } };
   const view = () => ({ messages: [audit] }) as unknown as MessagesView;
-  const run = (state: ControlState = open) => dispatchFollowUp({ db, records: [company], view, state, mailer });
+  const run = (state: ControlState = open) => dispatchFollowUp({ pilot: PILOT_NORMAL, db, records: [company], view, state, mailer });
   assert.equal((await run()).sent, null, 'inside the 24 h window');
   audit.window.state = 'READY_FOR_QUEUE';
   assert.equal((await run({ ...open, outreach: false })).sent, null);
   assert.equal((await run()).sent, company.key);
   assert.equal((await run()).sent, null);
   assert.equal(sent.length, 1);
-  const reply = ingestInbound(db, [company], { message_id: '<user98@mirbren.fictional>', in_reply_to: '<m1@tidyrow>', from: 'info@mirbren.fictional', subject: 'Re: review', text: 'How much would it cost?', received_at: '2026-01-04T10:00:00.000Z', brand: 'TIDYROW' }, new Date('2026-01-04T10:01:00Z'));
+  const reply = ingestInbound(db, [company], { message_id: '<user104@talbren.fictional>', in_reply_to: '<m1@tidyrow>', from: 'info@talbren.fictional', subject: 'Re: review', text: 'How much would it cost?', received_at: '2026-01-04T10:00:00.000Z', brand: 'TIDYROW' }, new Date('2026-01-04T10:01:00Z'));
   assert.deepEqual([reply.company_key, reply.classification], [company.key, 'PRICE_QUESTION']);
   // Odpowiedź klienta nie jest wysyłana automatycznie, nawet po 24 h i przy otwartych przełącznikach.
   assert.equal((await run()).sent, null, 'a ready client reply waits for a person to send it');
   assert.equal(sent.length, 1);
-  const bounce = ingestInbound(db, [company], { message_id: '<b1@ionos>', from: 'mailer-daemon@ionos.co.uk', subject: 'Undelivered mail', text: 'Could not deliver to info@mirbren.fictional', received_at: '2026-01-05T10:00:00.000Z', brand: 'TIDYROW' }, new Date('2026-01-05T10:01:00Z'));
+  const bounce = ingestInbound(db, [company], { message_id: '<b1@ionos>', from: 'mailer@bounces.test', subject: 'Undelivered mail', text: 'Could not deliver to info@talbren.fictional', received_at: '2026-01-05T10:00:00.000Z', brand: 'TIDYROW' }, new Date('2026-01-05T10:01:00Z'));
   assert.deepEqual([bounce.company_key, bounce.classification], [company.key, 'BOUNCE']);
 });

@@ -47,7 +47,12 @@ export interface FollowUpFacts {
 
 export type FollowUpState = 'NONE' | 'SCHEDULED' | 'FOLLOW_UP_READY_FOR_QUEUE' | 'CANCELLED_BY_REPLY' | 'FOLLOW_UP_SENT' | 'NO_RESPONSE_CLOSED' | 'STOPPED';
 
-export interface FollowUpDecision { state: FollowUpState; due_at: string | null; reason: string }
+export interface FollowUpDecision {
+  state: FollowUpState; due_at: string | null; reason: string;
+  /** Klient odpowiedział niejasno (UNCERTAIN): generyczny follow-up anulowany, a rozmowa czeka na decyzję człowieka. Nic nie wysyłamy automatycznie. */
+  needs_damian: boolean;
+}
+type FollowUpCore = Omit<FollowUpDecision, 'needs_damian'>;
 
 const addDays = (iso: string, days: number): number => Date.parse(iso) + days * DAY_MS;
 
@@ -56,6 +61,11 @@ const addDays = (iso: string, days: number): number => Date.parse(iso) + days * 
  * OOO przesuwa termin na dzień powrotu, ale nigdy nie jest odpowiedzią i nie tworzy szkicu odpowiedzi.
  */
 export function followUpState(facts: FollowUpFacts, now: Date): FollowUpDecision {
+  const decision = followUpCore(facts, now);
+  return { ...decision, needs_damian: decision.state === 'CANCELLED_BY_REPLY' && facts.replies.some((reply) => reply.intent === 'UNCERTAIN') };
+}
+
+function followUpCore(facts: FollowUpFacts, now: Date): FollowUpCore {
   if (!facts.first_sent_at) return { state: 'NONE', due_at: null, reason: 'Pierwsza wiadomość jeszcze nie wyszła.' };
   const sentAt = facts.first_sent_at;
 

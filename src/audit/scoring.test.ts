@@ -6,9 +6,9 @@ import { extractSignals } from './signals.js';
 import { openDatabase } from '../db/db.js';
 import { applyScore, rescoreAll, saveAudit, upsertFirm } from '../db/repo.js';
 
-const mk = () => extractSignals({ finalUrl: 'http://vexbren.fictional/', redirects: 0, serverTimeS: 0.3, html: '<html><title>T</title></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false }) as AuditFacts;
+const mk = () => extractSignals({ finalUrl: 'http://rosbren.fictional/', redirects: 0, serverTimeS: 0.3, html: '<html><title>T</title></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false }) as AuditFacts;
 const emptyPage = '<html><body>hi</body></html>';
-const base = { finalUrl: 'http://vexbren.fictional/', redirects: 0, serverTimeS: 3, html: emptyPage, sitemapStatus: 404, sitemapBody: '', robotsTxt: false };
+const base = { finalUrl: 'http://rosbren.fictional/', redirects: 0, serverTimeS: 3, html: emptyPage, sitemapStatus: 404, sitemapBody: '', robotsTxt: false };
 const richPage = `<html><head><title>T</title><meta name="description" content="d"><meta name="viewport" content="x">
 <script type="application/ld+json">{}</script><script src="gtag(x) fbq(1) posthog"></script></head><body><h1>One</h1>
 <form></form><a href="tel:1">c</a>£5 reviews privacy cookie newsletter booking whatsapp</body></html>`;
@@ -39,7 +39,7 @@ test('scoring is deterministic: the same facts always give the same result', () 
 
 test('a bare page scores low, a rich page with a fast PageSpeed scores high, and the order is monotonic', () => {
   const bare = scoreFacts(extractSignals(base) as AuditFacts);
-  const rich = scoreFacts({ ...(extractSignals({ ...base, finalUrl: 'https://vexbren.fictional/', html: richPage, sitemapStatus: 200, sitemapBody: '<loc>a</loc>'.repeat(12), robotsTxt: true }) as AuditFacts), pagespeed_mobile: { score: 95, lcp: '', speed_index: '', cls: '', tbt: '' } });
+  const rich = scoreFacts({ ...(extractSignals({ ...base, finalUrl: 'https://rosbren.fictional/', html: richPage, sitemapStatus: 200, sitemapBody: '<loc>a</loc>'.repeat(12), robotsTxt: true }) as AuditFacts), pagespeed_mobile: { score: 95, lcp: '', speed_index: '', cls: '', tbt: '' } });
   assert.ok(bare.score < rich.score, `${bare.score} < ${rich.score}`);
   assert.ok(['E', 'F', 'D'].includes(bare.grade), bare.grade);
   assert.ok(['A', 'B'].includes(rich.grade), `${rich.grade} ${rich.score}`);

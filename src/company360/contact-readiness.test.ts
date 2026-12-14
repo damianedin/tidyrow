@@ -45,8 +45,17 @@ test('contact readiness: no data, guessed e-mail and manual website are never CO
   assert.equal(blocked.code, 'CONTACT_MISSING');
   assert.match(blocked.blocked ?? '', /READY FOR CONTACT/);
   assert.equal(nextAction({ ...base, proposal_status: null, lead: { ...base.lead!, status: 'pending' }, contact: { readiness: 'CONTACT_NOT_FOUND', reason: '' } }).action, 'ZNAJDŹ DANE KONTAKTOWE');
-  const offer = offerStatus([{ kind: 'proposal', status: 'APPROVED', review: { verdict: 'READY_FOR_DAMIAN_REVIEW' } } as never], false)!;
+  const offer = offerStatus([{ kind: 'proposal', status: 'APPROVED', review: { verdict: 'READY_FOR_OSKAR_REVIEW' } } as never], false)!;
   assert.equal(offer.stage, 'OFFER_APPROVED_NO_CONTACT');
   assert.equal(offer.steps.ready_for_contact, false);
   assert.equal(offer.contact_approval, 'BLOCKED_NO_CONTACT');
+});
+
+test('legacy LINKARO "verified" does not beat a newer local PROBABLE check for the same address (SABs case)', () => {
+  const legacy = { ...none, email: { value: 'sales@mirros.fictional', source: 'linkaro' as const, status_hint: 'verified', auto: { status: 'PROBABLE', reason: 'adres w domenie firmy, ale nie widać go na stronie', source_url: null, checked_at: '2026-12-13T16:45:33.715Z' } } as never };
+  assert.equal(status(legacy, 'email'), 'PROBABLE');
+  assert.equal(contactReadiness(legacy).readiness, 'CONTACT_NEEDS_VERIFICATION', 'not CONTACT_READY: it cannot reach the queue');
+  // Dowód dla adresu (lokalne VERIFIED) nadal potwierdza kontakt.
+  const proven = { ...none, email: { value: 'info@mirvex.fictional', source: 'linkaro' as const, status_hint: 'verified', auto: { status: 'VERIFIED', reason: 'na stronie', source_url: 'https://mirvex.fictional/', checked_at: '2026-12-13' } } as never };
+  assert.equal(status(proven, 'email'), 'VERIFIED');
 });

@@ -18,6 +18,8 @@ import { emailForDelivery } from './email-layout.js';
 import { currentPolicy, eligibility, isSuppressed, policyActive, recordCompliance, type Policy } from '../compliance/outreach-policy.js';
 import { privacyPublished } from '../compliance/privacy-notice.js';
 import type { MailAccount } from '../inbox/mailbox.js';
+import { PILOT_FAIL_CLOSED_DEFAULT, pilotBlock, type PilotConfig } from './pilot.js';
+import { emailEvidenceVerified } from './recipient-evidence.js';
 
 export const SENDER_NAME = 'Oskar · Tidyrow';
 export const DAILY_LIMIT = 3;
@@ -42,6 +44,8 @@ export function smtpMailer(account: MailAccount): Mailer {
 export interface DispatchDeps {
   db: DatabaseSync; records: Company360[]; view: (record: Company360) => MessagesView;
   state: ControlState | null; mailer: Mailer | null; policy?: Policy; now?: Date;
+  /** Pilot allowlist. Brak = OFF (dotychczasowe zachowanie). Allowlista nie omija żadnej bramki. */
+  pilot?: PilotConfig;
 }
 export type DispatchResult = { sent: string } | { sent: null; blocked: string };
 
@@ -84,13 +88,20 @@ export async function dispatchFirstContact(deps: DispatchDeps): Promise<Dispatch
   const mailer = deps.mailer!;
   const today = (db.prepare('SELECT count(*) AS n FROM first_contact_sends WHERE created_at >= ?').get(now.toISOString().slice(0, 10)) as { n: number }).n;
   if (today >= DAILY_LIMIT) return no('limit dzienny');
+  const pilot = deps.pilot ?? PILOT_FAIL_CLOSED_DEFAULT;
+  if (pilot.mode === 'FAIL_CLOSED') return no(`PILOT_FAIL_CLOSED: ${pilot.reason}`);
   const taken = db.prepare('SELECT 1 FROM first_contact_sends WHERE company_key = ? LIMIT 1');
+  let firstBlocked: string | null = null;
 
   for (const record of deps.records) {
     if (record.opportunity?.waiting || record.next_action.code !== 'MESSAGE_READY' || taken.get(record.key)) continue;
+    const blockedByPilot = pilotBlock(db, record, pilot, 'FIRST_CONTACT');
+    if (blockedByPilot) { firstBlocked ??= blockedByPilot; continue; }
     if (funnelFacts(db, record.key, record.ids).first_sent) continue;
     // Zamknięta sprawa (np. „nie zainteresowany”) nie dostaje żadnej nowej wiadomości, także pierwszego kontaktu.
     if (closedOutcome(db, record)) continue;
+    // Usunięta firma albo aktywna blokada LINKARO nie dostają pierwszego kontaktu (także gdy stan kolejki jest stary).
+    if (record.removed || currentHold(db, record.key, record.ids, now)) continue;
     const view = deps.view(record);
     const message = view.messages.find((item) => (item.kind === 'website_review' || item.kind === 'website_build') && item.window?.state === 'READY_FOR_QUEUE');
     const to = record.contact.email;
@@ -100,6 +111,8 @@ export async function dispatchFirstContact(deps: DispatchDeps): Promise<Dispatch
     if (message.kind === 'website_build' && channelOf(db, record) !== 'EMAIL_PRIMARY') continue;
     const check = eligibility(db, record, policy, now);
     if (check.result !== 'ELIGIBLE_UNDER_POLICY' || check.channel !== 'email') continue;
+    // Świeży odczyt tuż przed wysyłką: adres odbiorcy musi mieć własny dowód VERIFIED, niezależnie od stanu kolejki.
+    if (!emailEvidenceVerified(db, record, to)) { firstBlocked ??= 'adres odbiorcy bez potwierdzonego dowodu'; continue; }
     db.prepare("INSERT INTO first_contact_sends (company_key, kind, status, message_id, created_at) VALUES (?, ?, 'SENDING', NULL, ?)").run(record.key, message.kind, now.toISOString());
     const messageId = await deliver(db, mailer, { ref: `first:${record.key}`, company_key: record.key, kind: message.kind, to, subject: message.subject, text: message.text }, now);
     db.prepare('UPDATE first_contact_sends SET status = ?, message_id = ? WHERE company_key = ?').run(messageId ? 'SENT' : 'FAILED', messageId, record.key);
@@ -108,7 +121,7 @@ export async function dispatchFirstContact(deps: DispatchDeps): Promise<Dispatch
     recordCompliance(db, record.key, check, now);
     return { sent: record.key };
   }
-  return no('nic nie czeka w kolejce');
+  return no(firstBlocked ?? 'nic nie czeka w kolejce');
 }
 
 /**
@@ -122,6 +135,8 @@ export async function dispatchFollowUp(deps: DispatchDeps): Promise<DispatchResu
   const no = (blocked: string): DispatchResult => ({ sent: null, blocked });
   const gate = closedGate(deps, now);
   if (gate) return no(gate);
+  const pilot = deps.pilot ?? PILOT_FAIL_CLOSED_DEFAULT;
+  if (pilot.mode === 'FAIL_CLOSED') return no(`PILOT_FAIL_CLOSED: ${pilot.reason}`);
   const mailer = deps.mailer!;
   const done = db.prepare('SELECT 1 FROM outbound_messages WHERE ref = ?');
   const usable = (record: Company360) => !record.removed && !isSuppressed(db, record, now) && !currentHold(db, record.key, record.ids, now) && !emailBounced(db, record) && !closedOutcome(db, record);
@@ -130,7 +145,7 @@ export async function dispatchFollowUp(deps: DispatchDeps): Promise<DispatchResu
     const to = record.contact.email;
     const facts = funnelFacts(db, record.key, record.ids);
     const kind = facts.proposal_requested ? 'proposal' : facts.audit_requested && !facts.audit_sent ? 'audit_report' : null;
-    if (!to || !kind || done.get(`${kind}:${record.key}`) || !usable(record)) continue;
+    if (!to || !kind || done.get(`${kind}:${record.key}`) || !usable(record) || pilotBlock(db, record, pilot, 'FOLLOW_UP') || !emailEvidenceVerified(db, record, to)) continue;
     const message = deps.view(record).messages.find((item) => item.kind === kind);
     if (!message) continue;
     if (kind === 'audit_report' && message.window?.state !== 'READY_FOR_QUEUE') continue;
@@ -148,7 +163,7 @@ export async function dispatchFollowUp(deps: DispatchDeps): Promise<DispatchResu
   // Follow-up: świeży odczyt skrzynki i stanu tuż przed wysyłką. Sam upływ 7 dni nie wystarcza; odpowiedź zawsze go anuluje.
   const inboxNow = listInbound(db, 10_000);
   for (const record of deps.records) {
-    if (!record.contact.email || !usable(record) || done.get(`follow_up:${record.key}`)) continue;
+    if (!record.contact.email || !usable(record) || done.get(`follow_up:${record.key}`) || pilotBlock(db, record, pilot, 'FOLLOW_UP') || !emailEvidenceVerified(db, record, record.contact.email)) continue;
     const view = followUpFor(db, record, now, inboxNow);
     if (view.decision.state !== 'FOLLOW_UP_READY_FOR_QUEUE' || view.draft?.status !== 'CONTENT_READY') continue;
     if (!(await deliver(db, mailer, { ref: `follow_up:${record.key}`, company_key: record.key, kind: 'follow_up', to: record.contact.email, subject: view.draft.subject, text: view.draft.text }, now))) return no('błąd wysyłki (bez automatycznego ponowienia)');

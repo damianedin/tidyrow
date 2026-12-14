@@ -1,10 +1,12 @@
+import { PILOT_NORMAL } from './pilot.js';
+import { recordEmailEvidence } from './email-evidence-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase } from '../db/db.js';
 import { classify, ingestInbound, listInbound, replyText, type InboundInput } from './inbox.js';
 import { recordFunnel } from './funnel.js';
 import { currentHold } from './holds.js';
-import { documentHash, policyDocument, recordApproval, recordSubscriber } from '../compliance/outreach-policy.js';
+import { currentPolicy, documentHash, eligibility, isSuppressed, policyDocument, recordApproval, recordSubscriber } from '../compliance/outreach-policy.js';
 import { setMailState } from '../inbox/mailbox.js';
 import { dispatchFirstContact, dispatchFollowUp, type Mailer, type OutboundMail } from './dispatch.js';
 import type { ControlState } from './control.js';
@@ -34,6 +36,7 @@ function setup(email?: string) {
   const db = openDatabase(':memory:');
   const record = firm(email);
   recordSubscriber(db, record.key, 'CORPORATE', 'Companies House entry', 'Oskar', SENT);
+  recordEmailEvidence(db, record.key, record.contact.email!);
   recordFunnel(db, record.key, record.ids, 'FIRST_CONTACT_SENT', 'Oskar', SENT, { first: true, audit: false, website: false });
   return { db, record, records: [record] };
 }
@@ -194,7 +197,7 @@ test('first contact for a firm with no website and an email: passes review, offe
   assert.ok(first!.window, 'the optional 24 h review window is offered');
   assert.doesNotMatch(first!.text, /£|audit|score/i);
   assert.match(first!.text, /Do you already have a website/);
-  assert.equal(first!.review.verdict, 'READY_FOR_DAMIAN_REVIEW');
+  assert.equal(first!.review.verdict, 'READY_FOR_OSKAR_REVIEW');
   assert.equal(opportunityChannel({ has_website: false, email_route: 'EMAIL' }), 'EMAIL_PRIMARY');
   assert.equal(opportunityChannel({ has_website: false, email_route: 'FACEBOOK_MANUAL' }), 'NOT_EMAIL');
   assert.equal(opportunityChannel({ has_website: true, email_route: 'EMAIL' }), 'NOT_EMAIL');
@@ -206,7 +209,7 @@ test('communication review fails the absolute “you have no website” claim an
   assert.equal(bad.verdict, 'NEEDS_REVISION');
   assert.ok(bad.checks.some((check) => check.status === 'FAIL' && /absolutne/.test(check.detail)));
   const good = reviewCommunication('A website for Firm 1', 'Hello Firm 1 team,\n\nDo you already have a website for the business? If not, have you ever considered one?\n\nKind regards,\nOskar\nTidyrow', facts);
-  assert.equal(good.verdict, 'READY_FOR_DAMIAN_REVIEW');
+  assert.equal(good.verdict, 'READY_FOR_OSKAR_REVIEW');
   assert.equal(replyText('Thanks\n> quoted line'), 'Thanks');
 });
 
@@ -229,7 +232,7 @@ const bounceTo = (f: { db: DatabaseSync; records: Company360[] }, ms: number) =>
 const sendAt = (f: ReturnType<typeof sendSetup>, ms: number, state: ControlState = OPEN) => {
   // Potwierdzenie treści strony jest świeże w chwili przebiegu (jak w cyklu), inaczej bramka prywatności blokuje.
   setMailState(f.db, 'privacy_ok', at(ms).toISOString());
-  return dispatchFollowUp({ db: f.db, records: f.records, view: (() => ({ messages: [] })) as never, state, mailer: f.mailer, now: at(ms) });
+  return dispatchFollowUp({ pilot: PILOT_NORMAL, db: f.db, records: f.records, view: (() => ({ messages: [] })) as never, state, mailer: f.mailer, now: at(ms) });
 };
 
 test('no reply for 7 full days: the one follow-up goes through the gates and is recorded as sent', async () => {
@@ -295,7 +298,54 @@ test('an unknown reply goes to Oskar and cancels the generic follow-up', async (
   assert.equal(unknown.classification, 'UNCERTAIN');
   assert.equal(unknown.needs_damian, true);
   assert.equal((await sendAt(f, 7 * DAY)).sent, null);
-  assert.equal(followUpFor(f.db, f.record, at(7 * DAY)).decision.state, 'CANCELLED_BY_REPLY');
+  const decision = followUpFor(f.db, f.record, at(7 * DAY)).decision;
+  assert.equal(decision.state, 'CANCELLED_BY_REPLY');
+  assert.equal(decision.needs_damian, true, 'UNCERTAIN keeps the conversation open for Oskar, it is not closed silently');
+  assert.match(lifecycleConversation(f.db, f.record, at(7 * DAY)).map((entry) => entry.state).join('\n'), /NEEDS OSKAR/);
+});
+
+test('UNCERTAIN reply: follow-up cancelled and NEEDS_OSKAR is true, nothing is sent automatically', async () => {
+  const f = sendSetup();
+  ingestInbound(f.db, f.records, mail('unc', "Please don't send the audit.", { received_at: iso(2 * DAY) }), at(2 * DAY));
+  const view = followUpFor(f.db, f.record, at(7 * DAY));
+  assert.equal(view.decision.state, 'CANCELLED_BY_REPLY');
+  assert.equal(view.decision.needs_damian, true);
+  assert.equal(view.draft, null, 'no generic follow-up draft after a reply');
+  assert.match(view.uncertain?.text ?? '', /don't send the audit/, 'the client message is kept for Oskar to read');
+  const action = followUpAction({} as NextAction, view);
+  assert.equal(action?.code, 'NEEDS_OSKAR');
+  assert.match(action?.why ?? '', /Wiadomość klienta: „Please don't send the audit\.”/, 'the reason and the client message are shown next to the action');
+  assert.equal((await sendAt(f, 7 * DAY)).sent, null);
+  assert.equal(f.sent.length, 0);
+});
+
+test('reply chain: company match → intent → lifecycle cancel → reply draft reviewed → after day 7 still nothing new is sent', async () => {
+  const f = sendSetup();
+  const ingested = ingestInbound(f.db, f.records, mail('chain', 'How much would it cost for this?', { received_at: iso(2 * DAY) }), at(2 * DAY));
+  const row = listInbound(f.db, 10).find((item) => item.id === ingested.id)!;
+  assert.equal(row.company_key, f.record.key, 'the reply is matched to the same company');
+  assert.equal(row.classification, 'PRICE_QUESTION', 'intent is classified from the clean customer text');
+  assert.ok(row.reply, 'a reply draft exists');
+  assert.notEqual(row.reply.review, '', 'the draft went through Communication Review');
+  assert.equal(followUpFor(f.db, f.record, at(7 * DAY)).decision.state, 'CANCELLED_BY_REPLY', 'the generic follow-up is cancelled by the reply');
+  assert.ok(lifecycleConversation(f.db, f.record, at(7 * DAY)).some((entry) => /price|cost/i.test(entry.text)), 'the timeline keeps the client message');
+  assert.equal((await sendAt(f, 7 * DAY)).sent, null, 'nothing is sent automatically at the follow-up moment');
+  assert.equal(f.sent.length, 0);
+});
+
+test('INTERNAL TEST: a LINKARO hold makes the firm ineligible, so no automatic send can target it', () => {
+  const f = sendSetup();
+  const held = { ...f.record, linkaro_hold: true } as Company360;
+  assert.equal(isSuppressed(f.db, held, at(0)), true);
+  assert.equal(eligibility(f.db, held, currentPolicy(f.db), at(0)).result, 'SUPPRESSED');
+});
+
+test('a clear reply (not UNCERTAIN) cancels the follow-up without NEEDS_OSKAR', () => {
+  const f = sendSetup();
+  ingestInbound(f.db, f.records, mail('clear', 'Yes, we would be interested.', { received_at: iso(2 * DAY) }), at(2 * DAY));
+  const decision = followUpFor(f.db, f.record, at(7 * DAY)).decision;
+  assert.equal(decision.state, 'CANCELLED_BY_REPLY');
+  assert.equal(decision.needs_damian, false);
 });
 
 test('EMAIL PRIMARY: one decision for a firm with an email and no website; a bounced address is not EMAIL PRIMARY', () => {
@@ -319,6 +369,7 @@ test('a closed opportunity gets no automatic message of any kind, including firs
     const db = openDatabase(':memory:');
     const record = firm();
     recordSubscriber(db, record.key, 'CORPORATE', 'Companies House entry', 'Oskar', SENT);
+    recordEmailEvidence(db, record.key, record.contact.email!);
     setMailState(db, 'privacy_ok', iso(0));
     recordApproval(db, { reviewer: 'A Reviewer', role: 'solicitor', reviewed_at: '2026-01-02', reference: 'REF-1', includes_linkaro: false, document_hash: documentHash(policyDocument()) }, 'Oskar');
     if (closeFirst) db.prepare("INSERT INTO lifecycle_events (company_key, event, source, decided_by, created_at) VALUES ('lead:1', 'CLOSED_NOT_INTERESTED', 'inbox', 'system', ?)").run(iso(0));
@@ -326,8 +377,8 @@ test('a closed opportunity gets no automatic message of any kind, including firs
     const mailer: Mailer = { verify: async () => {}, send: async (mail) => { sent.push(mail); return { messageId: '<c@tidyrow>' }; } };
     const view = (() => ({ messages: [{ kind: 'website_build', subject: 'A website', text: 'Hello team,\n\nText.\n\nKind regards,\nOskar', window: { state: 'READY_FOR_QUEUE' } }] })) as never;
     const open = { outreach: true, auto_send: true, business_hours: { open: true, next: null } } as unknown as ControlState;
-    const first = await dispatchFirstContact({ db, records: [{ ...record, next_action: { code: 'MESSAGE_READY' } } as Company360], view, state: open, mailer, now: at(0) });
-    const follow = await dispatchFollowUp({ db, records: [record], view, state: open, mailer, now: at(7 * DAY) });
+    const first = await dispatchFirstContact({ pilot: PILOT_NORMAL, db, records: [{ ...record, next_action: { code: 'MESSAGE_READY' } } as Company360], view, state: open, mailer, now: at(0) });
+    const follow = await dispatchFollowUp({ pilot: PILOT_NORMAL, db, records: [record], view, state: open, mailer, now: at(7 * DAY) });
     return { first: first.sent, follow: follow.sent, sent: sent.length };
   };
   assert.deepEqual(await run(false), { first: 'lead:1', follow: null, sent: 1 }, 'control: without the closure the first contact goes');

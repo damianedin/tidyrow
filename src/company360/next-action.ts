@@ -1,5 +1,6 @@
 import type { ContractProgress } from '../contracts/contract-store.js';
 import type { ContactClearance, OpportunityState } from './facebook-opportunity.js';
+import { classifyTask, type TaskBucket } from './task-semantics.js';
 
 /**
  * NASTĘPNA AKCJA: warstwa prowadząca nad istniejącym pipeline. Wyliczana WYŁĄCZNIE z faktów (lead, audyt, kolejka,
@@ -8,7 +9,7 @@ import type { ContactClearance, OpportunityState } from './facebook-opportunity.
  */
 
 export type NextPriority = 'CRITICAL' | 'ACTION_REQUIRED' | 'WAITING' | 'COMPLETE';
-export type NextGroup = 'PILNE' | 'DECYZJE' | 'DO_PRZYGOTOWANIA' | 'OCZEKIWANIE';
+export type NextGroup = 'PILNE' | 'DECYZJE' | 'DO_PRZYGOTOWANIA' | 'OCZEKIWANIE' | 'NIE_KONTAKTOWAC' | 'ZABLOKOWANE';
 export type NextSection = 'decision' | 'identity' | 'contact' | 'audit' | 'before_after' | 'communication' | 'contract' | 'automation';
 export type NextActor = 'ty' | 'automat' | 'klient' | 'prawnik' | 'brak';
 
@@ -22,6 +23,8 @@ export interface NextAction {
   /** EMAIL PRIMARY: okazja bez strony z e-mailem. Ustawia agregat (jedna decyzja dla UI i wysyłki). */
   channel?: 'EMAIL_PRIMARY' | 'NOT_EMAIL';
   group: NextGroup | null;
+  /** Czy to prawdziwe zadanie Oskara (TASK) czy stan monitorowany / zablokowany / wycofany (patrz task-semantics.ts). */
+  task: TaskBucket;
   actor: NextActor;
   /** Główny przycisk: wyłącznie nawigacja do sekcji (bez zapisu). null = brak działania po Twojej stronie. */
   button: { label: string; section: NextSection } | null;
@@ -60,6 +63,8 @@ export interface NextActionInput {
   funnel?: { first_sent: string | null; audit_requested: string | null; audit_sent: string | null; proposal_requested: string | null } | null;
   /** Status pierwszej wiadomości i emaila z audytem (proposal_status dotyczy propozycji). */
   first_status?: string | null;
+  /** Okno przeglądu pierwszej wiadomości: MESSAGE_READY tylko przy READY_FOR_QUEUE, tak jak w kolejce wysyłki. */
+  first_window?: string | null;
   audit_status?: string | null;
   report_status: string | null;
   /** Ścieżka „Facebook ręcznie” (bez e-maila albo po zwrocie poczty); null = e-mail. */
@@ -75,7 +80,9 @@ export interface NextActionInput {
   website_invalid?: boolean;
   manual_website_at?: string | null;
   /** Contact Readiness (wyliczone z danych): bez potwierdzonego kanału nie ma READY FOR CONTACT. null = nie liczono. */
-  contact?: { readiness: 'CONTACT_READY' | 'CONTACT_PARTIAL' | 'CONTACT_NEEDS_VERIFICATION' | 'CONTACT_NOT_FOUND'; reason: string; identity_blocked?: string | null; manual_pending?: boolean; checking?: boolean } | null;
+  /** email_verified: dowód VERIFIED dla dokładnie tego adresu, na który idzie wiadomość. send_block: polityka wysyłki nie przepuszcza (odbiorca, wcześniejszy kontakt). */
+  contact?: { readiness: 'CONTACT_READY' | 'CONTACT_PARTIAL' | 'CONTACT_NEEDS_VERIFICATION' | 'CONTACT_NOT_FOUND'; reason: string; identity_blocked?: string | null; manual_pending?: boolean; checking?: boolean;
+    email_verified?: boolean; send_block?: { result: string; reason: string } | null } | null;
 }
 
 /** Ile czasu po zatwierdzeniu uznajemy przekazanie za „utknięte” (automat działa co 15 min). */
@@ -86,12 +93,15 @@ const NO_SEND = 'Nic nie zostanie wysłane (outreach STOP, auto_send=false).';
 const money = (value: number | null) => (value === null ? '' : `£${value.toLocaleString('en-GB')}`);
 const score = (value: number | null, grade: string | null) => (value === null ? '–' : `${value}/100${grade ? ` (${grade})` : ''}`);
 
-type Draft = Omit<NextAction, 'requires_admin' | 'at' | 'blocked' | 'group' | 'effect'> & Partial<Pick<NextAction, 'requires_admin' | 'at' | 'blocked' | 'group' | 'effect'>>;
+type Draft = Omit<NextAction, 'requires_admin' | 'at' | 'blocked' | 'group' | 'effect' | 'task'> & Partial<Pick<NextAction, 'requires_admin' | 'at' | 'blocked' | 'group' | 'effect' | 'task'>>;
 
 function make(draft: Draft): NextAction {
-  const group: NextGroup | null = draft.group !== undefined ? draft.group
+  const provisional = draft.group !== undefined ? draft.group
     : draft.priority === 'CRITICAL' ? 'PILNE' : draft.priority === 'WAITING' ? 'OCZEKIWANIE' : draft.priority === 'ACTION_REQUIRED' ? 'DECYZJE' : null;
-  return { effect: '', blocked: null, requires_admin: false, at: null, ...draft, group };
+  const base = { effect: '', blocked: null, requires_admin: false, at: null, ...draft, group: provisional };
+  // Klasyfikacja bez faktów o firmie; agregat powtarza ją z LINKARO hold i historią kontaktu.
+  const { task, group } = classifyTask(base, { suppressed: false, contacted_before: false });
+  return { ...base, task, group };
 }
 
 const waitAutomat = (code: string, stage: string, action: string, why: string, at: string | null): NextAction =>
@@ -255,8 +265,8 @@ export function nextAction(input: NextActionInput): NextAction {
   }
   // Firma bez strony i e-maila, znana z Facebooka: to okazja, nie OUT_OF_PIPELINE. Compliance decyduje o gotowości do kontaktu.
   const fb = input.fb_opportunity;
-  if (fb && !lead && fb.state === 'NEEDS_DAMIAN') {
-    return make({ code: 'NEEDS_DAMIAN', stage: 'Profil Facebook · decyzja potrzebna', action: 'ROZSTRZYGNIJ TOŻSAMOŚĆ', why: fb.reason,
+  if (fb && !lead && fb.state === 'NEEDS_OSKAR') {
+    return make({ code: 'NEEDS_OSKAR', stage: 'Profil Facebook · decyzja potrzebna', action: 'ROZSTRZYGNIJ TOŻSAMOŚĆ', why: fb.reason,
       effect: NO_SEND, priority: 'ACTION_REQUIRED', group: 'DO_PRZYGOTOWANIA', actor: 'ty', button: { label: 'OTWÓRZ DANE FIRMY', section: 'identity' }, requires_admin: true, at: null });
   }
   if (fb && !lead && fb.state === 'NEEDS_IDENTITY_EVIDENCE') {
@@ -321,26 +331,38 @@ export function nextAction(input: NextActionInput): NextAction {
   // Gdy system dopiero sprawdza kontakt, to nie jest zadanie dla Oskara.
   const contactBlock = (stage: string) => input.contact?.checking ? make({ code: 'CONTACT_CHECKING', stage: `${stage} — sprawdzanie kontaktu`, action: 'BRAK WYMAGANEJ AKCJI', why: input.contact.reason,
     effect: `System sam sprawdzi dane i przeliczy następny krok. ${NO_SEND}`, priority: 'WAITING', group: 'OCZEKIWANIE', actor: 'automat', button: null, at: lead.decided_at }) : make({ code: 'CONTACT_MISSING', stage: `${stage} — brak potwierdzonego kontaktu`,
-    action: input.contact?.readiness === 'CONTACT_NEEDS_VERIFICATION' ? 'ZWERYFIKUJ DANE KONTAKTOWE' : 'ZNAJDŹ DANE KONTAKTOWE', why: input.contact!.reason,
+    action: input.contact?.readiness === 'CONTACT_NEEDS_VERIFICATION' || input.contact?.email_verified === false ? 'ZWERYFIKUJ DANE KONTAKTOWE' : 'ZNAJDŹ DANE KONTAKTOWE', why: input.contact!.reason,
     effect: `Bez potwierdzonego kanału kontaktu wiadomość nie przejdzie dalej. ${NO_SEND}`,
     priority: 'ACTION_REQUIRED', group: 'DO_PRZYGOTOWANIA', actor: 'ty', button: { label: 'OTWÓRZ DANE KONTAKTOWE', section: 'contact' },
     blocked: 'READY FOR CONTACT: brak potwierdzonego kanału kontaktu', requires_admin: true, at: lead.decided_at });
   // Profil na Facebooku Oskar sam otwiera przed wysłaniem, więc wystarcza kontakt prawdopodobny.
-  const contactMissing = !input.facebook && Boolean(input.contact && input.contact.readiness !== 'CONTACT_READY');
+  // Wiadomość idzie e-mailem: gotowość innego kanału (np. telefonu) nie wystarcza, gdy adres e-mail nie ma dowodu.
+  const contactMissing = !input.facebook && Boolean(input.contact && (input.contact.readiness !== 'CONTACT_READY' || input.contact.email_verified === false));
   const talk = { label: 'OTWÓRZ KOMUNIKACJĘ', section: 'communication' as const };
+  /** Polityka nie przepuszcza wysyłki: nie ma stanu „gotowa”. Odbiorca do przeglądu to zadanie człowieka, reszta to stan bez akcji. */
+  const sendBlocked = (stage: string, block: { result: string; reason: string }) => block.result === 'UNRESOLVED_RECIPIENT'
+    // Nierozstrzygnięty odbiorca: stan wstrzymany (blokada, nie zadanie). Wraca do kolejki dopiero po nowym, potwierdzonym ustaleniu typu.
+    ? make({ code: 'UNRESOLVED_RECIPIENT', stage: `${stage} · NIEROZSTRZYGNIĘTE / WSTRZYMANE`, action: 'KONTAKT AUTOMATYCZNY WSTRZYMANY', why: block.reason, effect: NO_SEND,
+      priority: 'WAITING', actor: 'automat', blocked: 'Nierozstrzygnięty odbiorca', button: talk, at: lead.decided_at })
+    : block.result === 'COMPLIANCE_REVIEW_REQUIRED'
+    ? make({ code: 'COMPLIANCE_REVIEW', stage: `${stage} · odbiorca do przeglądu`, action: 'SPRAWDŹ ODBIORCĘ', why: block.reason, effect: NO_SEND,
+      priority: 'ACTION_REQUIRED', actor: 'ty', button: talk, requires_admin: true, at: lead.decided_at })
+    : make({ code: 'SEND_BLOCKED', stage: `${stage} · wysyłka zablokowana`, action: 'BRAK WYMAGANEJ AKCJI', why: block.reason, effect: NO_SEND,
+      priority: 'COMPLETE', actor: 'brak', button: talk, at: lead.decided_at });
   /** Jeden krok sprzedaży dla obu ścieżek (ze stroną i bez). */
   const salesStep = (): NextAction => {
     const waitClient = (code: string, stage: string, action: string, why: string, at: string | null) =>
       make({ code, stage, action, why, effect: 'Gdy klient odpowie, zapisz to jednym kliknięciem w karcie firmy.', priority: 'WAITING', group: 'OCZEKIWANIE', actor: 'klient', button: talk, at });
-    const approvedNotSent = (what: string) => contactMissing ? contactBlock(`${what} zatwierdzona`) : make({ code: 'PREPARE_CONTACT', stage: `${what}: treść gotowa, niewysłana`, action: 'WIADOMOŚĆ GOTOWA — CZEKA NA WYSŁANIE',
+    const approvedNotSent = (what: string) => contactMissing ? contactBlock(`${what} zatwierdzona`) : input.contact?.send_block ? sendBlocked(`${what} zatwierdzona`, input.contact.send_block) : make({ code: 'PREPARE_CONTACT', stage: `${what}: treść gotowa, niewysłana`, action: 'WIADOMOŚĆ GOTOWA — CZEKA NA WYSŁANIE',
       why: 'Treść zaakceptowana. Niewysłana. To nie jest zgoda na wysłanie.', effect: 'Wyjdzie dopiero, gdy pozwolą wszystkie warunki w Control Center.',
       priority: 'WAITING', group: 'OCZEKIWANIE', actor: 'brak', button: talk, at: lead.decided_at });
-    const ready = (stage: string) => contactMissing ? contactBlock(stage) : make({ code: 'MESSAGE_READY', stage: `${stage} · CONTENT_READY`, action: 'WIADOMOŚĆ GOTOWA — CZEKA NA WYSŁANIE',
+    const reviewWindowWait = (stage: string) => waitAutomat('REVIEW_WINDOW', `${stage} · okno przeglądu`, 'SYSTEM CZEKA NA KONIEC OKNA PRZEGLĄDU', 'Wiadomość jest gotowa; wejdzie do kolejki po oknie przeglądu, jeśli nic się nie zmieni.', lead.decided_at);
+    const ready = (stage: string) => contactMissing ? contactBlock(stage) : input.contact?.send_block ? sendBlocked(stage, input.contact.send_block) : input.first_window !== 'READY_FOR_QUEUE' ? reviewWindowWait(stage) : make({ code: 'MESSAGE_READY', stage: `${stage} · CONTENT_READY`, action: 'WIADOMOŚĆ GOTOWA — CZEKA NA WYSŁANIE',
       why: 'Treść sprawdził system (Communication Review: PASS). Nie została wysłana.', effect: 'Wyjdzie dopiero, gdy pozwolą wszystkie warunki w Control Center.',
       priority: 'WAITING', group: 'OCZEKIWANIE', actor: 'brak', button: { label: 'OTWÓRZ WIADOMOŚĆ', section: 'communication' }, at: auditAt ?? lead.decided_at });
     const review = (stage: string, action: string, why: string) => {
       if (stageStatus === 'REJECTED') return make({ code: 'PROPOSAL_REJECTED', stage: 'Wiadomość odrzucona', action: 'BRAK WYMAGANEJ AKCJI', why: 'Odrzuciłeś tę wiadomość.', priority: 'COMPLETE', actor: 'brak', button: talk, at: lead.decided_at });
-      if (stageStatus === 'DAMIAN_REVIEW_REQUESTED') return make({ code: 'REVIEW_MESSAGE', stage: 'WSTRZYMANA · poprosiłeś o weryfikację', action: 'ZWERYFIKUJ WIADOMOŚĆ', why: 'Nie przejdzie dalej, dopóki jej nie zwolnisz.', effect: NO_SEND, priority: 'ACTION_REQUIRED', actor: 'ty', button: { label: 'OTWÓRZ WIADOMOŚĆ', section: 'communication' }, requires_admin: true, at: auditAt ?? lead.decided_at });
+      if (stageStatus === 'OSKAR_REVIEW_REQUESTED') return make({ code: 'REVIEW_MESSAGE', stage: 'WSTRZYMANA · poprosiłeś o weryfikację', action: 'ZWERYFIKUJ WIADOMOŚĆ', why: 'Nie przejdzie dalej, dopóki jej nie zwolnisz.', effect: NO_SEND, priority: 'ACTION_REQUIRED', actor: 'ty', button: { label: 'OTWÓRZ WIADOMOŚĆ', section: 'communication' }, requires_admin: true, at: auditAt ?? lead.decided_at });
       if (stageStatus === 'NEEDS_HUMAN_EXCEPTION' && !contactMissing) return make({ code: 'REVIEW_MESSAGE', stage: 'WYJĄTEK · system nie jest pewny wiadomości', action: 'SYSTEM NIE JEST PEWNY WIADOMOŚCI — ZAJRZYJ', why: 'System nie może sam puścić jej dalej. Powód i możliwe kroki są przy wiadomości.', effect: NO_SEND, priority: 'ACTION_REQUIRED', actor: 'ty', button: { label: 'OTWÓRZ WIADOMOŚĆ', section: 'communication' }, requires_admin: true, at: auditAt ?? lead.decided_at });
       if (input.proposal_review === 'NEEDS_REVISION') return fixProposal();
       if (contactMissing) return contactBlock(stage);
@@ -371,7 +393,7 @@ export function nextAction(input: NextActionInput): NextAction {
     if (funnel.first_sent) return waitClient('WAIT_AUDIT_INTEREST', 'WAITING_FOR_AUDIT_INTEREST', input.website ? 'CZEKAJ NA ODPOWIEDŹ W SPRAWIE AUDYTU' : 'CZEKAJ NA ODPOWIEDŹ', 'Pierwsza wiadomość wysłana.', funnel.first_sent);
     return stageStatus === 'APPROVED' ? approvedNotSent('Pierwsza wiadomość')
       : stageStatus === 'CONTENT_READY' ? ready('FIRST_CONTACT_READY')
-      : stageStatus === 'DAMIAN_REVIEW_REQUESTED' || stageStatus === 'NEEDS_HUMAN_EXCEPTION' ? review('FIRST_CONTACT', 'PRZEJRZYJ WIADOMOŚĆ', 'Wiadomość wymaga Ciebie.')
+      : stageStatus === 'OSKAR_REVIEW_REQUESTED' || stageStatus === 'NEEDS_HUMAN_EXCEPTION' ? review('FIRST_CONTACT', 'PRZEJRZYJ WIADOMOŚĆ', 'Wiadomość wymaga Ciebie.')
       // Nie prosimy o przejrzenie wiadomości, której jeszcze nie ma.
       : input.first_status === null ? waitAutomat('PREPARING_MESSAGE', 'Pierwsza wiadomość w przygotowaniu', 'SYSTEM PRZYGOTOWUJE WIADOMOŚĆ', 'Brakuje jeszcze danych do wiadomości (np. audytu strony).', lead.decided_at)
       : review('FIRST_CONTACT_READY', 'PRZEJRZYJ PIERWSZY EMAIL', input.website ? `Audyt ${score(input.audit?.score ?? null, input.audit?.grade ?? null)} gotowy. Pierwszy email bez ceny.` : 'Firma nie ma strony. Pierwszy email bez ceny.');

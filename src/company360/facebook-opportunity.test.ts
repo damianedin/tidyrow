@@ -34,12 +34,12 @@ test('unconfirmed Facebook stays unresolved, never an opportunity', () => {
 });
 
 test('conflict or other conflicts need Oskar', () => {
-  assert.equal(facebookOpportunity({ ...base, provenance: 'CONFLICT' }).state, 'NEEDS_DAMIAN');
-  assert.equal(facebookOpportunity({ ...base, provenance: 'MANUAL_SOURCE_CONFIRMED', other_conflicts: ['dwa kandydaty'] }).state, 'NEEDS_DAMIAN');
+  assert.equal(facebookOpportunity({ ...base, provenance: 'CONFLICT' }).state, 'NEEDS_OSKAR');
+  assert.equal(facebookOpportunity({ ...base, provenance: 'MANUAL_SOURCE_CONFIRMED', other_conflicts: ['dwa kandydaty'] }).state, 'NEEDS_OSKAR');
 });
 
 test('held or already contacted needs Oskar, not a new opportunity', () => {
-  assert.equal(facebookOpportunity({ ...base, provenance: 'MANUAL_SOURCE_CONFIRMED', held_or_contacted: true }).state, 'NEEDS_DAMIAN');
+  assert.equal(facebookOpportunity({ ...base, provenance: 'MANUAL_SOURCE_CONFIRMED', held_or_contacted: true }).state, 'NEEDS_OSKAR');
 });
 
 test('a company with a website or email is not a Facebook-only opportunity', () => {

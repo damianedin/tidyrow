@@ -55,13 +55,13 @@ test('dry-run writes nothing; apply stores local_verified firms as probable and 
 
 test('import rejects invalid files and skips LINKARO firms, duplicate domains and duplicates in the file', () => {
   const db = openDatabase(':memory:');
-  upsertFirm(db, { firm_id: ID(9), company_name: 'Real', website: 'https://valdun.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' }, NOW);
+  upsertFirm(db, { firm_id: ID(9), company_name: 'Real', website: 'https://rosdun.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' }, NOW);
   assert.throws(() => importLocalFirms(db, { version: 2, firms: [] }, { apply: false, nowIso: NOW }));
   assert.throws(() => importLocalFirms(db, file(local(1, { website: 'javascript:alert(1)' })), { apply: false, nowIso: NOW }));
   assert.throws(() => importLocalFirms(db, file(local(1, { level: 'LOW' })), { apply: false, nowIso: NOW }));
   const report = importLocalFirms(db, file(
     local(9),
-    local(2, { website: 'https://www.valdun.fictional/' }),
+    local(2, { website: 'https://www.rosdun.fictional/' }),
     local(3), local(3),
     local(4, { website: 'https://www.local3.fictional/' }),
   ), { apply: true, nowIso: NOW });
@@ -90,10 +90,10 @@ test('sync never marks local firms as missing, but still marks missing LINKARO f
 test('when LINKARO starts providing a local firm it is taken over and the audit history stays', async () => {
   const db = openDatabase(':memory:');
   importLocalFirms(db, file(local(7)), { apply: true, nowIso: NOW });
-  const facts = extractSignals({ finalUrl: 'https://mirdun.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html><title>Local 7</title></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
-  const auditId = saveAudit(db, { firmId: ID(7), companyName: 'Local 7', website: 'https://mirdun.fictional/', auditDateIso: NOW, status: 'partial', facts, signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
+  const facts = extractSignals({ finalUrl: 'https://keldun.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html><title>Local 7</title></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
+  const auditId = saveAudit(db, { firmId: ID(7), companyName: 'Local 7', website: 'https://keldun.fictional/', auditDateIso: NOW, status: 'partial', facts, signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
   applyScore(db, auditId);
-  const summaryRun = await syncFromLinkaro(db, fakeLinkaro([company(7, { website: 'https://mirdun.fictional/', website_status: 'confirmed' })]));
+  const summaryRun = await syncFromLinkaro(db, fakeLinkaro([company(7, { website: 'https://keldun.fictional/', website_status: 'confirmed' })]));
   assert.equal(summaryRun.promoted, 1);
   const row = db.prepare('SELECT origin, website_status, local_verified_at FROM firms WHERE firm_id = ?').get(ID(7)) as Record<string, string>;
   assert.equal(row.origin, 'linkaro');
@@ -105,10 +105,10 @@ test('when LINKARO starts providing a local firm it is taken over and the audit 
 
 test('local-remove: dry-run changes nothing, default hides (reversible), purge deletes only local firms and their audits', () => {
   const db = openDatabase(':memory:');
-  upsertFirm(db, { firm_id: ID(1), company_name: 'Real', website: 'https://valdun.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' }, NOW);
+  upsertFirm(db, { firm_id: ID(1), company_name: 'Real', website: 'https://rosdun.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' }, NOW);
   importLocalFirms(db, file(local(2), local(3)), { apply: true, nowIso: NOW });
-  const facts = extractSignals({ finalUrl: 'https://taldun.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
-  applyScore(db, saveAudit(db, { firmId: ID(2), companyName: 'Local 2', website: 'https://taldun.fictional/', auditDateIso: NOW, status: 'partial', facts, signalsVersion: 1, httpStatus: 200, durationMs: 1, error: null }));
+  const facts = extractSignals({ finalUrl: 'https://zandun.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
+  applyScore(db, saveAudit(db, { firmId: ID(2), companyName: 'Local 2', website: 'https://zandun.fictional/', auditDateIso: NOW, status: 'partial', facts, signalsVersion: 1, httpStatus: 200, durationMs: 1, error: null }));
 
   const dry = removeLocalFirms(db, { all: true }, { apply: false, purge: false });
   assert.equal(dry.matched.length, 2);
@@ -131,7 +131,7 @@ test('local-remove: dry-run changes nothing, default hides (reversible), purge d
 
 test('list filter and summary expose the source', () => {
   const db = openDatabase(':memory:');
-  upsertFirm(db, { firm_id: ID(1), company_name: 'Real', website: 'https://valdun.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' }, NOW);
+  upsertFirm(db, { firm_id: ID(1), company_name: 'Real', website: 'https://rosdun.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' }, NOW);
   importLocalFirms(db, file(local(2), local(3)), { apply: true, nowIso: NOW });
   const base = { sort: 'name' as const, limit: 50, offset: 0 };
   assert.equal(listFirms(db, { ...base, source: 'local_verified' }).total, 2);

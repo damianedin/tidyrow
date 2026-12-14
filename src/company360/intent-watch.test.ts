@@ -64,11 +64,11 @@ test('watchlista: deduplikacja, typ z adresu, usuwanie i przywracanie, grupa bez
 
 test('vornvex łączona tylko po pewnym adresie, nigdy po nazwie ani przy dwóch trafieniach', () => {
   const rec = (key: string, website: string | null, facebook: string | null = null) => ({ key, contact: { website, facebook } as never });
-  const records = [rec('a', 'https://www.corros.fictional'), rec('b', null, 'https://facebook.com/betafirm'), rec('c', 'https://zancor.fictional'), rec('d', 'zancor.fictional')];
-  assert.equal(watch.matchCompanyByUrl(records, 'http://corros.fictional/contact'), 'a');
+  const records = [rec('a', 'https://www.kelros.fictional'), rec('b', null, 'https://facebook.com/betafirm'), rec('c', 'https://zancor.fictional'), rec('d', 'zancor.fictional')];
+  assert.equal(watch.matchCompanyByUrl(records, 'http://kelros.fictional/contact'), 'a');
   assert.equal(watch.matchCompanyByUrl(records, 'https://m.facebook.com/BetaFirm'), 'b');
   assert.equal(watch.matchCompanyByUrl(records, 'https://zancor.fictional'), null);
-  assert.equal(watch.matchCompanyByUrl(records, 'https://corros.wixsite.com'), null);
+  assert.equal(watch.matchCompanyByUrl(records, 'https://kelros.wixsite.com'), null);
 });
 
 test('typowe wpisy z grup: prośby są leadami, reklama i ogłoszenia nie', () => {

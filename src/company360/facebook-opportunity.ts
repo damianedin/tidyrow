@@ -29,7 +29,7 @@ export function facebookProvenance(evidence: FacebookEvidence): FacebookProvenan
   return 'UNCONFIRMED';
 }
 
-export type OpportunityState = 'NOT_APPLICABLE' | 'NEEDS_IDENTITY_EVIDENCE' | 'NEEDS_DAMIAN' | 'NEW_WEBSITE_OPPORTUNITY';
+export type OpportunityState = 'NOT_APPLICABLE' | 'NEEDS_IDENTITY_EVIDENCE' | 'NEEDS_OSKAR' | 'NEW_WEBSITE_OPPORTUNITY';
 
 export interface OpportunityFacts {
   has_website: boolean;
@@ -53,9 +53,9 @@ export interface OpportunityDecision {
 export function facebookOpportunity(facts: OpportunityFacts): OpportunityDecision {
   if (facts.has_website || facts.has_email) return { state: 'NOT_APPLICABLE', reason: 'Jest strona lub e-mail – zwykły proces.' };
   if (facts.provenance === 'CONFLICT' || facts.other_conflicts.length) {
-    return { state: 'NEEDS_DAMIAN', reason: facts.other_conflicts[0] ?? 'Sprzeczne dane tożsamości firmy (np. kilka kandydatów).' };
+    return { state: 'NEEDS_OSKAR', reason: facts.other_conflicts[0] ?? 'Sprzeczne dane tożsamości firmy (np. kilka kandydatów).' };
   }
-  if (facts.held_or_contacted) return { state: 'NEEDS_DAMIAN', reason: 'Firma jest wstrzymana albo już była kontaktowana.' };
+  if (facts.held_or_contacted) return { state: 'NEEDS_OSKAR', reason: 'Firma jest wstrzymana albo już była kontaktowana.' };
   if (facts.provenance === 'UNCONFIRMED') {
     return { state: 'NEEDS_IDENTITY_EVIDENCE', reason: 'Profil na Facebooku nie ma jeszcze wystarczającego dowodu, że należy do tej firmy.' };
   }

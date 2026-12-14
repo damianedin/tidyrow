@@ -16,7 +16,7 @@ Zmiana treści lub odbiorcy unieważnia zgodę.
 
 ## Umowy
 Jednorazowy przegląd prawny bazowego wzoru (DRAFT → ACTIVE). Obecnie **DRAFT**.
-**TIDYROW LEGAL ENTITY DETAILS = NEEDS DAMIAN** (`TIDYROW_CONTRACT_PARTY` w `.env`): blokuje tylko finalne dokumenty.
+**TIDYROW LEGAL ENTITY DETAILS = NEEDS OSKAR** (`TIDYROW_CONTRACT_PARTY` w `.env`): blokuje tylko finalne dokumenty.
 
 ## Control Center
 `/api/control` (przełączniki w LINKARO `app_settings`): automatyka, auto-send, outreach. Zmiana tylko sesją administratora.
@@ -30,7 +30,7 @@ Treść wiadomości: PASS w Communication Review = CONTENT_READY bez klikania; A
 
 ## Client Inbox, layout maili, źródła (2026-12-12)
 
-- Przyjęcie odpowiedzi: `POST /api/inbox` (token API), Message-ID chroni przed duplikatem. Skrzynka pocztowa Tidyrow NIE jest jeszcze podłączona (NEEDS DAMIAN: która skrzynka i dostęp IMAP); LINKARO obsługuje swoją pocztę u siebie.
+- Przyjęcie odpowiedzi: `POST /api/inbox` (token API), Message-ID chroni przed duplikatem. Skrzynka pocztowa Tidyrow NIE jest jeszcze podłączona (NEEDS OSKAR: która skrzynka i dostęp IMAP); LINKARO obsługuje swoją pocztę u siebie.
 - Układ maili Tidyrow: `src/company360/email-layout.ts`, logo `templates/brand/`, przy wysyłce jako załącznik inline (`emailForDelivery`). Styl MARKETING-LIKE blokuje CONTENT_READY.
 - Źródła: Facebook Pages i Instagram Business osobno (brak konfiguracji Meta); Claim to funkcja profilu LINKARO, nie źródło.
 - Nie ma jeszcze nadawcy ani silnika wysyłki Tidyrow.

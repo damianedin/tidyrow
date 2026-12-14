@@ -69,6 +69,26 @@ function numbersOnPages(pages: Array<{ url: string; html: string }>): Array<{ nu
   });
 }
 
+const bareName = (value: string) => normal(value).replace(SUFFIX, '').trim();
+/** Nota prawna („© Nazwa Ltd”): operator strony podaje własną pełną nazwę, zwykle obok numeru. */
+const legalNoticeNames = (text: string): string[] => [...text.matchAll(/©\s*(?:\d{4}(?:\s*-\s*\d{4})?\s*)?([^·|.<\n]{2,80})/g)].map((match) => match[1]!);
+
+/**
+ * Jedna reguła tożsamości dla obu ścieżek (wyszukiwanie na stronie i dopasowanie na stronach). Zwraca dopisek do dowodu albo null.
+ * 1) nazwa z rejestru jest nazwą firmy albo wszystkie jej słowa występują w nazwie lub domenie;
+ * 2) strona wprost podaje tę spółkę jako prowadzącą markę („X is a trading name of Y”);
+ * 3) nota prawna © na tej samej stronie nosi dokładnie nazwę z rejestru, a wspólne słowo z nazwą lub domeną wyklucza cudze credity webdesignera.
+ */
+function identityBasis(name: string, website: string, text: string, registered: string): string | null {
+  const identity = `${normal(name)} ${website.toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
+  const words = tokens(registered);
+  if (bareName(registered) === bareName(name) || (words.length > 0 && words.every((word) => identity.includes(word)))) return '';
+  if (disclosesTradingName(text, registered)) return ', strona podaje tę spółkę jako prowadzącą markę';
+  const legal = bareName(registered).length > 0 && legalNoticeNames(text).some((notice) => bareName(notice) === bareName(registered));
+  if (legal && words.some((word) => identity.includes(word))) return ', nota prawna strony podaje tę spółkę jako operatora strony';
+  return null;
+}
+
 export type OnSiteVerdict =
   | { verdict: 'MATCH'; number: string; evidence: string }
   | { verdict: 'OTHER_COMPANY'; number: string; registered: string }
@@ -80,17 +100,13 @@ export type OnSiteVerdict =
  * OTHER_COMPANY = numer na stronie należy do innej aktywnej spółki: to konflikt, nie dowód.
  */
 export async function matchOnPages(name: string, website: string, pages: Array<{ url: string; html: string }>, registry: Registry): Promise<OnSiteVerdict> {
-  const identity = `${normal(name)} ${website.toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
-  const bare = (value: string) => normal(value).replace(SUFFIX, '').trim();
   let other: OnSiteVerdict | null = null;
   for (const { number, page, text } of numbersOnPages(pages)) {
     const company = await registry(`/company/${encodeURIComponent(number)}`);
     if (company?.company_status !== 'active') continue;
     const registered = String(company.company_name ?? '');
-    const words = tokens(registered);
-    const matches = bare(registered) === bare(name) || (words.length > 0 && words.every((word) => identity.includes(word)));
-    const disclosed = disclosesTradingName(text, registered);
-    if (matches || disclosed) return { verdict: 'MATCH', number, evidence: `numer ${number} (${registered}) na ${page}; aktywna w Companies House${matches ? '' : ', strona podaje tę spółkę jako prowadzącą markę'}` };
+    const basis = identityBasis(name, website, text, registered);
+    if (basis !== null) return { verdict: 'MATCH', number, evidence: `numer ${number} (${registered}) na ${page}; aktywna w Companies House${basis}` };
     other ??= { verdict: 'OTHER_COMPANY', number, registered };
   }
   return other ?? { verdict: 'NONE' };
@@ -98,18 +114,12 @@ export async function matchOnPages(name: string, website: string, pages: Array<{
 
 export async function resolveNumber(name: string, website: string | null, fetcher: PageFetcher, registry: Registry, postcode: string | null = null): Promise<{ number: string; evidence: string } | null> {
   if (website) {
-    const identity = `${normal(name)} ${website.toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
     for (const { number, page, text } of await numbersOnSite(website, fetcher)) {
       const company = await registry(`/company/${encodeURIComponent(number)}`);
       const registered = String(company?.company_name ?? '');
-      // Stopka może podawać numer wykonawcy strony: nazwa z rejestru musi pasować do firmy albo jej domeny,
-      // albo sama strona musi wprost podać, że ta spółka prowadzi markę („X is a trading name of Y”).
-      const bare = (value: string) => normal(value).replace(SUFFIX, '').trim();
-      const words = tokens(registered);
-      const matches = bare(registered) === bare(name) || (words.length > 0 && words.every((word) => identity.includes(word)));
-      const disclosed = disclosesTradingName(text, registered);
-      if (company?.company_status === 'active' && (matches || disclosed)) {
-        const basis = matches ? '' : ', strona podaje tę spółkę jako prowadzącą markę';
+      // Stopka może podawać numer wykonawcy strony, więc sama obecność numeru to za mało: patrz identityBasis.
+      const basis = company?.company_status === 'active' ? identityBasis(name, website, text, registered) : null;
+      if (basis !== null) {
         return { number, evidence: `numer ${number} (${registered}) opublikowany na ${page}; aktywna w Companies House${basis}` };
       }
     }
@@ -132,7 +142,7 @@ export async function resolveNumber(name: string, website: string | null, fetche
 
 const RECHECK_MS = 30 * 86_400_000;
 /** Znacznik negatywnego wyniku według obecnych reguł. Zmiana reguł = nowy znacznik, więc stare negatywy są sprawdzane ponownie. */
-export const RULES_MARKER = 'UNKNOWN_V3';
+export const RULES_MARKER = 'UNKNOWN_V4';
 
 /** Partia nierozstrzygniętych firm z kanałem kontaktu. Negatyw sprzed zmiany reguł albo starszy niż 30 dni wraca do sprawdzenia. */
 export async function classifyPending(db: DatabaseSync, records: Company360[], fetcher: PageFetcher, registry: Registry, limit: number, now = new Date()) {
@@ -141,6 +151,8 @@ export async function classifyPending(db: DatabaseSync, records: Company360[], f
   const pending = records.filter((record) => channelOf(record) && classifySubscriber(db, record).type === 'UNKNOWN'
     && !record.flags.includes('CONFLICT') && record.data_target?.mode !== 'NEEDS_IDENTITY_REVIEW'
     && !seen.get(record.key, new Date(now.getTime() - RECHECK_MS).toISOString(), RULES_MARKER));
+  // Firmy z leadem (pipeline) najpierw: partia 20 nie może zablokować przypadków czekających na decyzję.
+  pending.sort((a, b) => Number(Boolean(b.lead)) - Number(Boolean(a.lead)));
   let classified = 0, errors = 0;
   for (const record of pending.slice(0, limit)) {
     try {

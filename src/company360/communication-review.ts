@@ -2,12 +2,12 @@ import { emailStyle, renderTidyrowEmail } from './email-layout.js';
 /**
  * COMMUNICATION QUALITY REVIEW – automatyczna kontrola tekstu, który mógłby trafić do klienta (en-GB), zanim Oskar go zobaczy.
  * Czysta funkcja: deterministyczne reguły, bez AI, bez zapisu, bez wysyłki. Wynik NIGDY nie zatwierdza wiadomości:
- * READY_FOR_DAMIAN_REVIEW oznacza tylko „można pokazać do decyzji”, a NEEDS_REVISION blokuje zatwierdzenie po stronie serwera.
+ * READY_FOR_OSKAR_REVIEW oznacza tylko „można pokazać do decyzji”, a NEEDS_REVISION blokuje zatwierdzenie po stronie serwera.
  */
 
 export type CheckId = 'facts' | 'pricing' | 'consistency' | 'language' | 'claims' | 'personalisation' | 'cold_mail' | 'email_style' | 'email_render';
 export type CheckStatus = 'PASS' | 'WARN' | 'FAIL';
-export type Verdict = 'READY_FOR_DAMIAN_REVIEW' | 'NEEDS_REVISION';
+export type Verdict = 'READY_FOR_OSKAR_REVIEW' | 'NEEDS_REVISION';
 export type Approach = 'CONSULTATIVE' | 'DIRECT_BUSINESS' | 'AUDIT_LED';
 
 export interface ReviewFacts {
@@ -253,11 +253,11 @@ export function reviewCommunication(subject: string, text: string, facts: Review
     }
     revised = candidates.find((candidate) => evaluate(candidate.subject, candidate.text, facts).checks.every((item) => item.status === 'PASS')) ?? null;
   }
-  return { verdict: failing ? 'NEEDS_REVISION' : 'READY_FOR_DAMIAN_REVIEW', checks, cold_mail_risk: risk, revised, approves: false };
+  return { verdict: failing ? 'NEEDS_REVISION' : 'READY_FOR_OSKAR_REVIEW', checks, cold_mail_risk: risk, revised, approves: false };
 }
 
 export interface ContentDecision { subject: string; text: string; review: CommunicationReview; passed: boolean; passes: 1 | 2 }
-const clean = (review: CommunicationReview) => review.verdict === 'READY_FOR_DAMIAN_REVIEW' && review.cold_mail_risk === 'LOW';
+const clean = (review: CommunicationReview) => review.verdict === 'READY_FOR_OSKAR_REVIEW' && review.cold_mail_risk === 'LOW';
 
 /**
  * Najwyżej DWA przeglądy: pierwszy, a gdy nie przechodzi – automatyczna poprawka i drugi. Potem wyjątek dla człowieka.

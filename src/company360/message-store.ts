@@ -72,7 +72,7 @@ const OFFER_KINDS: MessageKind[] = ['proposal'];
 export function offerStatus(messages: ReviewedMessage[], contactReady: boolean): OfferStatus | null {
   const offer = OFFER_KINDS.map((kind) => messages.find((m) => m.kind === kind)).find(Boolean);
   if (!offer) return null;
-  const reviewPassed = offer.review.verdict === 'READY_FOR_DAMIAN_REVIEW';
+  const reviewPassed = offer.review.verdict === 'READY_FOR_OSKAR_REVIEW';
   const approved = offer.status === 'APPROVED';
   // READY FOR CONTACT nigdy nie jest ustawiane przez system: wymaga potwierdzonego kanału i osobnej zgody (dziś outreach STOP).
   const steps = { draft: true as const, review_passed: reviewPassed, contact_ready: contactReady, ready_for_damian: reviewPassed && contactReady, approved, ready_for_contact: false as const };
@@ -152,8 +152,8 @@ export function messagesFor(db: DatabaseSync, record: Company360, ba: BeforeAfte
     const first = !funnel.first_sent && (current.kind === 'website_review' || current.kind === 'website_build');
     const audit = current.kind === 'audit_report' && !funnel.audit_sent;
     const window = !decided && current.channel !== 'facebook_manual' && (first || audit) ? reviewWindow(db, record, current, now) : null;
-    if (window?.state === 'DAMIAN_REVIEW_REQUESTED') current = { ...current, status: 'DAMIAN_REVIEW_REQUESTED' };
-    else if (window?.state === 'NEEDS_DAMIAN') current = { ...current, status: 'NEEDS_HUMAN_EXCEPTION', note: window.reason };
+    if (window?.state === 'OSKAR_REVIEW_REQUESTED') current = { ...current, status: 'OSKAR_REVIEW_REQUESTED' };
+    else if (window?.state === 'NEEDS_OSKAR') current = { ...current, status: 'NEEDS_HUMAN_EXCEPTION', note: window.reason };
     return { ...current, review, review_passes: result.passes, approach: recommendedApproach(message.kind, highIntent), window };
   });
   const price = clientPrice(record);

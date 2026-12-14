@@ -17,18 +17,18 @@ AUTO-SEND = OFF, OUTREACH = STOP, 0 wysłanych wiadomości, 0 zapisów akceptacj
 | Facebook | DONE | ręcznie; bez zgody tylko do spółki potwierdzonej w rejestrze (PECR) |
 | E-mail → Facebook | FIXED | działa też dla firm ze stroną |
 | Social automation opportunity | FIXED | notka w karcie firmy z profilem; aktywności profilu nie mierzymy |
-| Cennik | NEEDS DAMIAN | publiczne ceny zgodne; pakiety Protect–Rescue (£249–£1,495) nie są w cenniku i wymagają decyzji |
+| Cennik | NEEDS OSKAR | publiczne ceny zgodne; pakiety Protect–Rescue (£249–£1,495) nie są w cenniku i wymagają decyzji |
 | Cena w lejku | DONE | bez ceny do prośby o propozycję |
 | Klasyfikacja odbiorców | PARTIAL | 51 CORPORATE, 171 UNKNOWN (mają e-mail); UNKNOWN blokuje tylko siebie |
 | Bramki globalne / per vornvex | DONE | globalne: polityka, privacy notice, przełączniki, skrzynka, godziny |
-| Outreach Policy | NEEDS DAMIAN | czeka na Twoją akceptację; zewnętrzny przegląd opcjonalny |
+| Outreach Policy | NEEDS OSKAR | czeka na Twoją akceptację; zewnętrzny przegląd opcjonalny |
 | Gotowość auto-send | DONE | nowa blokada: privacy notice nieopublikowana |
 | Control Center | PARTIAL | układ z 12.12; dziś nie sprawdzony na żywo (sesja administratora wygasła) |
-| Publikacje social | NEEDS DAMIAN | LINKARO opublikował 13.12 o 08:00; TidyRow FB (10:00) działał do 12.12, dzisiejszy przebieg nie sprawdzony; Social-kolejka-1800 nie publikuje (tokeny wygasły 5.12) |
-| Umowa 30/70 | NEEDS DAMIAN | działa; wzór czeka na przegląd prawny |
+| Publikacje social | NEEDS OSKAR | LINKARO opublikował 13.12 o 08:00; TidyRow FB (10:00) działał do 12.12, dzisiejszy przebieg nie sprawdzony; Social-kolejka-1800 nie publikuje (tokeny wygasły 5.12) |
+| Umowa 30/70 | NEEDS OSKAR | działa; wzór czeka na przegląd prawny |
 | Backup | DONE | kopie zdrowe; przełączenia D: → C: nie robiłem |
 
-Kompletność: 17 z 23 obszarów zamknięte i sprawdzone (74%). PARTIAL i NEEDS DAMIAN nie liczą się jako zrobione.
+Kompletność: 17 z 23 obszarów zamknięte i sprawdzone (74%). PARTIAL i NEEDS OSKAR nie liczą się jako zrobione.
 
 ## Naprawione poza listą
 

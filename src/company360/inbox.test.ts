@@ -15,7 +15,7 @@ const mail = (id: string, from: string, text: string, extra: Partial<InboundInpu
   ({ message_id: `<${id}@x>`, from, subject: 'Re: A few things we noticed', text, received_at: NOW.toISOString(), brand: 'TIDYROW', ...extra });
 
 test('classification uses context and prefers UNCERTAIN over guessing', () => {
-  const of = (text: string, awaiting: 'AUDIT' | 'PROPOSAL' | null = 'AUDIT', extra: Partial<InboundInput> = {}) => classify(mail('c', 'user19@treybren.fictional', text, extra), awaiting).classification;
+  const of = (text: string, awaiting: 'AUDIT' | 'PROPOSAL' | null = 'AUDIT', extra: Partial<InboundInput> = {}) => classify(mail('c', 'user20@treybren.fictional', text, extra), awaiting).classification;
   assert.equal(of('Yes, please send the audit.'), 'AUDIT_INTERESTED');
   assert.equal(of('Yes please', 'PROPOSAL'), 'PROPOSAL_INTERESTED');
   assert.equal(of('Yes please', null), 'INTERESTED');

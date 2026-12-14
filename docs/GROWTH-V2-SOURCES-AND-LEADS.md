@@ -66,7 +66,7 @@ Funkcja `sourceRecord()` normalizuje dane:
 | 2 | OpenStreetMap / Overpass | `OverpassSource` (zapytanie z escapowaniem nazwy, limit 50) | 0 | Gotowy. |
 | 3 | Brave | `BraveSource` (opakowuje istniejącego klienta Brave z limitem i licznikiem) | 1 za zapytanie | Gotowy. Wymaga `allowPaid` i budżetu. |
 | 4 | Meta Graph API / Facebook Pages | `MetaSource` na `MetaPagesAdapter` (konfiguracja `metaOptionsFromEnv`, token tylko z pliku) | 0 | **BLOCKED** do App Review i tokenu. |
-| 5 | Google Places API (New) | `GooglePlacesSource` (Text Search, klucz i FieldMask tylko w nagłówkach, `regionCode=GB`) | 1 za zapytanie | **NEEDS DAMIAN:** decyzja o kosztach i klucz. Do tego czasu `blocked`. |
+| 5 | Google Places API (New) | `GooglePlacesSource` (Text Search, klucz i FieldMask tylko w nagłówkach, `regionCode=GB`) | 1 za zapytanie | **NEEDS OSKAR:** decyzja o kosztach i klucz. Do tego czasu `blocked`. |
 | 6 | Dane LINKARO | `LinkaroSource` / `mapLinkaroCompany` | 0 | Gotowy. |
 | 7 | Samorejestracja | `fromSelfRegistration` | 0 | Mapper gotowy; brak formularza. E-mail niepotwierdzony daje `confidence` 0,3. |
 | 8 | Claim your business | `fromClaim` | 0 | Gotowy. Zasila rejestr dopiero po zatwierdzeniu claimu przez człowieka (`approved`). |
@@ -145,7 +145,7 @@ Ostateczną wycenę daje Pricing Engine Tidyrow po pełnym audycie. Ten moduł s
 ## 8. Do zrobienia (TODO) i blokady
 
 - **Meta:** App Review oraz token w pliku sekretu. **BLOCKED.**
-- **Google Places:** decyzja o kosztach i klucz. **NEEDS DAMIAN.**
+- **Google Places:** decyzja o kosztach i klucz. **NEEDS OSKAR.**
 - **Zapis wyników** (`MergedBusiness` i ocena leada) do tabel przeglądu: wymaga migracji (HELD), dry-runu i zgody.
 - **Formularz samorejestracji i publiczny formularz Claim:** po decyzji o wysyłce kodów (mailing BLOCKED).
 
@@ -158,6 +158,6 @@ Kod gotowy: `MetaPagesAdapter` (Pages Search, dopasowanie nazwa + kod/miasto, do
 4. W `api: environment:` ustawić: `META_DISCOVERY_ENABLED: "true"`, `META_ACCESS_TOKEN_FILE: /run/secrets/meta_access_token`, `META_MAX_REQUESTS: "50"`.
 5. Test na kopii (E2E) przed produkcją. Do tego czasu: **BLOCKED**.
 
-## 10. Google Places – konfiguracja kosztów (NEEDS DAMIAN)
+## 10. Google Places – konfiguracja kosztów (NEEDS OSKAR)
 
 `GooglePlacesSource` + `googlePlacesConfigFromEnv`: `GOOGLE_PLACES_ENABLED`, klucz tylko z pliku `GOOGLE_PLACES_API_KEY_FILE`, budżet `GOOGLE_PLACES_MAX_REQUESTS` (domyślnie 0, maks. 200 na przebieg). Text Search z FieldMask obejmującym `websiteUri` i telefon kosztuje wg cennika Google (SKU zależny od pól) – decyzja o budżecie miesięcznym i kluczu należy do właściciela. Bez zgody: adapter `blocked`, zero zapytań.

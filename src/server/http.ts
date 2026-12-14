@@ -1,5 +1,6 @@
 import { mayAutomate } from '../company360/control.js';
 import { dispatchFirstContact, dispatchFollowUp, smtpMailer } from '../company360/dispatch.js';
+import { pilotFromEnv } from '../company360/pilot.js';
 import { lifecycleConversation } from '../company360/lifecycle-store.js';
 import { companiesHouse, classifyPending, type Registry } from '../compliance/subscriber-resolver.js';
 import { mailboxReview, markMailboxReviewed } from '../retention/mailbox.js';
@@ -386,7 +387,7 @@ export function createAppServer(deps: AppDeps): Server {
     }
     await syncCompliance(currentPolicy(deps.db));
     const state = deps.control ? await deps.control.state().catch(() => null) : null;
-    const send = { db: deps.db, records: records.length ? (await company360Cached()).records : [], view: messagesView, state, mailer: accounts && mailReadiness().inbox_ok ? smtpMailer(accounts.smtp) : null };
+    const send = { db: deps.db, records: records.length ? (await company360Cached()).records : [], view: messagesView, state, mailer: accounts && mailReadiness().inbox_ok ? smtpMailer(accounts.smtp) : null, pilot: pilotFromEnv(process.env) };
     // Najpierw klient, który już czeka; dopiero potem nowy kontakt. Jedna wiadomość na przebieg.
     let dispatch = !automating ? { sent: null, blocked: 'automatyka wstrzymana' } : await dispatchFollowUp(send);
     if (automating && !dispatch.sent) dispatch = await dispatchFirstContact(send);
@@ -659,7 +660,7 @@ export function createAppServer(deps: AppDeps): Server {
             compliance: states.gates.complianceReviewed ? 'READY' : 'COMPLIANCE_REVIEW_REQUIRED',
             unsubscribe: states.unsubscribeConfigured ? 'READY' : 'MISSING_CONFIG',
             claim_link: messageConfig.claimUrl ? 'READY' : 'MISSING_CONFIG',
-            tidyrow_sender: 'NEEDS_DAMIAN',
+            tidyrow_sender: 'NEEDS_OSKAR',
           } });
       }
       const record = records.find((item) => item.key === decodeURIComponent(outreachOne?.[1] ?? ''));
@@ -940,7 +941,7 @@ export function createAppServer(deps: AppDeps): Server {
         const view = messagesView(record);
         const held = view.messages.find((item) => item.kind === kind);
         const message = applyMessageAction(deps.db, view, kind, parsed.data as Parameters<typeof applyMessageAction>[3], new Date().toISOString());
-        if (parsed.data.action === 'edit' && held?.window?.state === 'DAMIAN_REVIEW_REQUESTED' && admin.authorizesWrite(req)) damianReview(deps.db, record, held, 'release', 'Oskar (zapis edycji)');
+        if (parsed.data.action === 'edit' && held?.window?.state === 'OSKAR_REVIEW_REQUESTED' && admin.authorizesWrite(req)) damianReview(deps.db, record, held, 'release', 'Oskar (zapis edycji)');
         cached = null;
         return send(res, 200, { message, delivery: 'not_sent', outreach: 'not_started' });
       } catch (cause) {

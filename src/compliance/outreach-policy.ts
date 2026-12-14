@@ -111,6 +111,19 @@ export type Provenance = 'company_website' | 'companies_house' | 'facebook' | 'i
 
 export const PRIVATE_MAILBOX = /@(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|btinternet|btopenworld|sky|talktalk|virginmedia|ntlworld|blueyonder|tiscali|protonmail|proton|gmx|mail)\.(com|net|org|me|co\.uk|uk)$/i;
 
+/**
+ * Darmowa skrzynka jest dopuszczalna wyłącznie wtedy, gdy sama firma ją opublikowała na swojej stronie
+ * i ta strona jest potwierdzona jako strona tej firmy (OFFICIAL_WEBSITE). Reguła ogólna, bez wyjątków dla konkretnych firm.
+ */
+export function publishedByOwnSite(db: DatabaseSync, key: string, address: string): boolean {
+  const rows = db.prepare("SELECT field, value, status, source_type FROM contact_verifications WHERE company_key = ? AND field IN ('email', 'website')")
+    .all(key) as Array<{ field: string; value: string; status: string; source_type: string | null }>;
+  const email = rows.find((row) => row.field === 'email');
+  const website = rows.find((row) => row.field === 'website');
+  return email?.status === 'VERIFIED' && email.source_type === 'OFFICIAL_WEBSITE' && email.value.trim().toLowerCase() === address.trim().toLowerCase()
+    && website?.status === 'VERIFIED' && website.source_type === 'OFFICIAL_WEBSITE';
+}
+
 export function channelOf(record: Pick<Company360, 'contact'>): { channel: Channel; value: string } | null {
   for (const channel of ['email', 'facebook', 'instagram', 'contact_form'] as const) {
     const value = record.contact[channel];
@@ -157,7 +170,7 @@ export function eligibility(db: DatabaseSync, record: Company360, policy: Policy
   if (!found) return make('NO_CHANNEL', 'Brak kanału na wiadomość pisemną.');
   if (subscriber.type === 'INDIVIDUAL_OR_OTHER') return make('NO_SEND', 'Jednoosobowa działalność lub spółka osobowa: potrzebna zgoda, której nie mamy.');
   if (subscriber.type === 'UNKNOWN') return make('COMPLIANCE_REVIEW_REQUIRED', 'Nie udało się ustalić typu odbiorcy. Nie zgadujemy go.');
-  if (found.channel === 'email' && PRIVATE_MAILBOX.test(found.value)) return make('COMPLIANCE_REVIEW_REQUIRED', 'Skrzynka u darmowego dostawcy może być prywatna.');
+  if (found.channel === 'email' && PRIVATE_MAILBOX.test(found.value) && !publishedByOwnSite(db, record.key, found.value)) return make('COMPLIANCE_REVIEW_REQUIRED', 'Skrzynka u darmowego dostawcy może być prywatna.');
   if (found.channel === 'contact_form') return make('COMPLIANCE_REVIEW_REQUIRED', 'Formularz kontaktowy wymaga rozstrzygnięcia w przeglądzie.');
   if (!policyActive(policy)) return make('POLICY_NOT_APPROVED', 'Polityka outreach nie jest zaakceptowana.');
   return make('ELIGIBLE_UNDER_POLICY', 'Kwalifikuje się według polityki. To nie jest zgoda na wysłanie.');

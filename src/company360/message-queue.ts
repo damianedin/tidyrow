@@ -16,12 +16,12 @@ export function messageQueue(records: Company360[], view: (record: Company360) =
     const messages = view(record);
     const message = ORDER.map((kind) => messages.messages.find((item) => item.kind === kind)).find(Boolean);
     if (!message || message.status === 'REJECTED' || message.window?.state === 'BLOCKED') return [];
-    const passed = message.review.verdict === 'READY_FOR_DAMIAN_REVIEW';
+    const passed = message.review.verdict === 'READY_FOR_OSKAR_REVIEW';
     // Twarda blokada firmy (np. typ odbiorcy, wcześniejszy kontakt): pokazujemy powód, nie zadanie i nie „zwolnij”.
     const blocked = message.window?.state === 'SKIPPED';
     const ready = !blocked && message.channel !== 'facebook_manual'
-      && (message.status === 'APPROVED' || (message.status === 'CONTENT_READY' && message.kind !== 'proposal' && passed && message.window?.state !== 'NEEDS_DAMIAN'));
-    const task = message.status === 'DAMIAN_REVIEW_REQUESTED' ? 'Wiadomość do weryfikacji (poprosiłeś o to)'
+      && (message.status === 'APPROVED' || (message.status === 'CONTENT_READY' && message.kind !== 'proposal' && passed && message.window?.state !== 'NEEDS_OSKAR'));
+    const task = message.status === 'OSKAR_REVIEW_REQUESTED' ? 'Wiadomość do weryfikacji (poprosiłeś o to)'
       : message.status === 'NEEDS_HUMAN_EXCEPTION' ? message.note ?? 'System nie jest pewny tej wiadomości'
         : !passed ? 'Communication Review: FAIL'
           : message.channel === 'facebook_manual' ? 'Wyślij ręcznie na Facebooku'

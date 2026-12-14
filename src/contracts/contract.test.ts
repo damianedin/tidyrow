@@ -107,7 +107,7 @@ test('wzór DRAFT blokuje umowę; 5. no WORK start without access/backup/scope g
   act('work_started');
   assert.equal(contractView(db, record, 'f1', messages).project.state, 'WORK_IN_PROGRESS');
 
-  for (const note of ['password: placeholder-password', 'hasło do panelu: abc', 'https://admin:placeholder@revive.example/wp-admin', 'token PLACEHOLDER_TOKEN', 'login: admin']) {
+  for (const note of ['password: PLACEHOLDER_PASSWORD', 'hasło do panelu: abc', 'https://admin:placeholder@revive.example/wp-admin', 'token PLACEHOLDER_TOKEN', 'login: admin']) {
     assert.equal(code(() => assertNoCredentials(note)), 'CREDENTIALS_FORBIDDEN', note.slice(0, 12));
   }
   assert.equal(code(() => act('access', { item: 'website', status: 'revoked', note: 'pwd = qwerty123' })), 'CREDENTIALS_FORBIDDEN');

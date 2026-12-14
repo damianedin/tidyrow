@@ -55,7 +55,7 @@ test('sync keeps only confirmed/probable firms and never stores contact data', a
   const columns = (db.prepare('PRAGMA table_info(firms)').all() as Array<{ name: string }>).map((c) => c.name);
   for (const forbidden of ['email', 'send_status', 'inbox_kind', 'contact_hold']) assert.equal(columns.includes(forbidden), false, forbidden);
   const dump = JSON.stringify(db.prepare('SELECT * FROM firms').all());
-  assert.equal(dump.includes('user100@firm1.fictional'), false);
+  assert.equal(dump.includes('user106@firm1.fictional'), false);
 });
 
 test('sync is read-only against LINKARO: only GET requests with has_website, source=real and basic auth', async () => {
@@ -75,7 +75,7 @@ test('second sync does not duplicate; a changed website re-queues; a vanished fi
   await syncFromLinkaro(db, fakeLinkaro([company(1), company(2)]), { now });
   db.exec('DELETE FROM audit_queue');
 
-  const again = await syncFromLinkaro(db, fakeLinkaro([company(1, { website: 'https://rosdun.fictional' })]), { now });
+  const again = await syncFromLinkaro(db, fakeLinkaro([company(1, { website: 'https://quildun.fictional' })]), { now });
   assert.equal(again.added, 0);
   assert.equal(again.changed, 1);
   assert.equal(again.missing, 1);

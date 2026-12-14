@@ -23,7 +23,7 @@ function record(over: Record<string, unknown>): Company360 {
     ...over,
   } as unknown as Company360;
 }
-const htmlOf = (html: string) => extractSignals({ finalUrl: 'https://rosros.fictional/', redirects: 0, serverTimeS: 0.4, html, sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
+const htmlOf = (html: string) => extractSignals({ finalUrl: 'https://sparros.fictional/', redirects: 0, serverTimeS: 0.4, html, sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
 
 test('messages: only real data, no fake audit for a missing website, decisions never send', () => {
   // Claim: brak lokalizacji/kategorii/strony → nie pojawiają się w treści; brak linku Claim → DRAFT, nie da się zatwierdzić.
@@ -56,10 +56,10 @@ test('messages: only real data, no fake audit for a missing website, decisions n
   assert.doesNotMatch(build[0]!.text, /audit|score|PageSpeed/i);
 
   // Strona z prawdziwym audytem: review z findings audytu; before_after dopiero po re-audycie.
-  upsertFirm(db, { firm_id: 'f1', company_name: 'Acme Ltd', website: 'https://rosros.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'manual' }, '2026-12-01T00:00:00.000Z');
-  const a1 = saveAudit(db, { firmId: 'f1', companyName: 'Acme Ltd', website: 'https://rosros.fictional', auditDateIso: '2026-12-01T10:00:00.000Z', status: 'partial', facts: htmlOf('<html><head><title>T</title></head><body>hi</body></html>'), signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
+  upsertFirm(db, { firm_id: 'f1', company_name: 'Acme Ltd', website: 'https://sparros.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'manual' }, '2026-12-01T00:00:00.000Z');
+  const a1 = saveAudit(db, { firmId: 'f1', companyName: 'Acme Ltd', website: 'https://sparros.fictional', auditDateIso: '2026-12-01T10:00:00.000Z', status: 'partial', facts: htmlOf('<html><head><title>T</title></head><body>hi</body></html>'), signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
   applyScore(db, a1);
-  const site = record({ contact: { website: 'https://rosros.fictional', location: null, facebook: null, verification: null } });
+  const site = record({ contact: { website: 'https://sparros.fictional', location: null, facebook: null, verification: null } });
   const first = buildMessages(site, beforeAfter(db, 'f1'), config);
   assert.ok(first.some((m) => m.kind === 'website_review'));
   assert.ok(!first.some((m) => m.kind === 'before_after' || m.kind === 'website_build'));
@@ -71,7 +71,7 @@ test('messages: only real data, no fake audit for a missing website, decisions n
   for (const finding of all.filter((f) => f.confidence === 'review')) assert.ok(!review.text.includes(finding.text), 'unconfirmed findings never reach the client');
   assert.doesNotMatch(review.text, /guarantee|will (rank|score|reach)/i);
 
-  const a2 = saveAudit(db, { firmId: 'f1', companyName: 'Acme Ltd', website: 'https://rosros.fictional', auditDateIso: '2026-12-20T10:00:00.000Z', status: 'ok', facts: htmlOf(`<html><head><title>Acme</title><meta name="description" content="d"><meta name="viewport" content="width=device-width"></head><body><h1>Hi</h1>${'word '.repeat(300)}<form></form></body></html>`), signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
+  const a2 = saveAudit(db, { firmId: 'f1', companyName: 'Acme Ltd', website: 'https://sparros.fictional', auditDateIso: '2026-12-20T10:00:00.000Z', status: 'ok', facts: htmlOf(`<html><head><title>Acme</title><meta name="description" content="d"><meta name="viewport" content="width=device-width"></head><body><h1>Hi</h1>${'word '.repeat(300)}<form></form></body></html>`), signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
   applyScore(db, a2);
   assert.ok(!buildMessages(site, beforeAfter(db, 'f1'), config).some((m) => m.kind === 'before_after'), 'second audit without recorded work → no before/after message');
   db.prepare("INSERT INTO work_completions (firm_id, completed_at, summary, decided_by, created_at) VALUES ('f1', '2026-12-10T00:00:00.000Z', 'Fixes', 'Oskar', '2026-12-10T00:00:00.000Z')").run();
@@ -85,7 +85,7 @@ test('messages: only real data, no fake audit for a missing website, decisions n
   const approved = applyMessageAction(db, reviewView, 'website_review', { action: 'approve', decided_by: 'Oskar' }, '2026-12-21T09:00:00Z');
   assert.equal(approved.status, 'APPROVED');
   assert.equal(approved.delivery, 'not_sent');
-  const changed = record({ contact: { website: 'https://rosros.fictional', location: 'Leeds', facebook: null, verification: null } });
+  const changed = record({ contact: { website: 'https://sparros.fictional', location: 'Leeds', facebook: null, verification: null } });
   const frozen = messagesFor(db, changed, ba, config).messages.find((m) => m.kind === 'website_review')!;
   assert.notEqual(frozen.status, 'APPROVED', 'an approval never covers changed content; first contact is simply reviewed again');
   assert.notEqual(frozen.source_hash, approved.source_hash);
@@ -121,14 +121,14 @@ test('greeting uses a natural name, registry data stays untouched', () => {
   assert.equal(greetingName('KELCOR LTD'), 'Kelcor');
   assert.equal(greetingName('TALVEX LTD'), 'Talvex');
   assert.equal(greetingName('DLM HYPNOTHERAPY LIMITED'), 'DLM Hypnotherapy');
-  assert.equal(greetingName('OBERROS GARAGE'), 'Oberros Garage');
+  assert.equal(greetingName('BRENDUN GARAGE'), 'Brendun Garage');
   assert.equal(greetingName('Example Butchers'), 'Example Butchers');
 });
 
 test('a firm without a website gets only the Tidyrow first contact; the LINKARO claim stays for firms with a website', () => {
   const base = { ids: { linkaro_company_ids: ['1'] }, name: { legal: 'Acme Massage', trading: null }, category: null, presence: 'FACEBOOK ONLY', flags: [], lead: null, audit: null, pricing: null, funnel: null,
-    contact: { website: null, email: 'hello@mirbren.fictional', facebook: null, location: null } };
+    contact: { website: null, email: 'hello@talbren.fictional', facebook: null, location: null } };
   const kinds = (record: object) => buildMessages(record as never, null, { claimUrl: null, senderName: 'Tidyrow' }, 'EMAIL_PRIMARY' as never).map((m) => m.kind);
   assert.deepEqual(kinds(base), ['website_build']);
-  assert.ok(kinds({ ...base, presence: 'WEBSITE', contact: { ...base.contact, website: 'https://mirbren.fictional' } }).includes('claim_profile'));
+  assert.ok(kinds({ ...base, presence: 'WEBSITE', contact: { ...base.contact, website: 'https://talbren.fictional' } }).includes('claim_profile'));
 });

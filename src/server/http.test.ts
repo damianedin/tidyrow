@@ -11,7 +11,7 @@ import { buildCompany360 } from '../company360/aggregate.js';
 import { mayAutomate } from '../company360/control.js';
 import { BatchManager } from './jobs.js';
 
-const TOKEN = 'test-token-0123456789-abcdefghij';
+const TOKEN = 'PLACEHOLDER_TEST_TOKEN_000000000';
 const servers: Server[] = [];
 after(() => { for (const s of servers) s.close(); });
 
@@ -35,7 +35,7 @@ async function boot(options: { token?: string | null; sync?: boolean; extra?: Pa
     const id = saveAudit(db, { firmId: `f${n}`, companyName: `Firm ${n}`, website: `https://f${n}.co.uk`, auditDateIso: now, status: 'partial', facts, signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null });
     applyScore(db, id);
   }
-  upsertFirm(db, { firm_id: 'f5', company_name: 'Firm 5', website: 'https://spardun.fictional', website_status: 'probable', city: 'Leeds', postcode: null, sic_codes: [], sector: null, source_code: 'manual' }, now);
+  upsertFirm(db, { firm_id: 'f5', company_name: 'Firm 5', website: 'https://valkel.fictional', website_status: 'probable', city: 'Leeds', postcode: null, sic_codes: [], sector: null, source_code: 'manual' }, now);
   enqueueFirm(db, 'f5', now);
 
   let started = 0;
@@ -367,7 +367,7 @@ test('control center: only an admin session can flip switches; the API token can
   assert.equal((await post(base, '/api/control', { name: 'outreach', enabled: true, by: 'Oskar' })).status, 401);
   assert.equal(calls.length, 0);
   assert.equal(await mayAutomate(control), false);
-  assert.deepEqual(await (await get(base, '/api/control', { authorization: `Bearer ${TOKEN}` })).json(), { health: 'ATTENTION', state: null, legal_entity: { status: 'NEEDS_DAMIAN', needed: ['pełna prawna nazwa podmiotu', 'adres umowny / fakturowy', 'pozostałe wymagane dane strony'] } });
+  assert.deepEqual(await (await get(base, '/api/control', { authorization: `Bearer ${TOKEN}` })).json(), { health: 'ATTENTION', state: null, legal_entity: { status: 'NEEDS_OSKAR', needed: ['pełna prawna nazwa podmiotu', 'adres umowny / fakturowy', 'pozostałe wymagane dane strony'] } });
 });
 
 test('control center: outreach and auto-send cannot be switched on without an approved outreach policy; switching off always works', async () => {

@@ -8,11 +8,11 @@ const NOW = '2026-12-10T12:00:00.000Z';
 const LATER = '2026-12-11T12:00:00.000Z';
 const COMPANY = '00000000-0000-4000-8000-000000000101';
 const CONFIG = { claimUrl: null, senderName: 'Oskar' };
-const lead = { id: '6', identity_key: 'ch:SC900051', display_name: 'ULMROS LTD', ch_number: 'SC900051', website: null, tidyrow_lead_score: 60, lead_reasons: ['WEBSITE_NOT_FOUND'], recommended_service: 'new_website', recommended_package: 'starter', estimated_price_from: 495, approval_status: 'approved' };
+const lead = { id: '6', identity_key: 'ch:SC900051', display_name: 'MIRDUN LTD', ch_number: 'SC900051', website: null, tidyrow_lead_score: 60, lead_reasons: ['WEBSITE_NOT_FOUND'], recommended_service: 'new_website', recommended_package: 'starter', estimated_price_from: 495, approval_status: 'approved' };
 const before: LinkaroSource = { mode: 'full', companies: [], candidates: [], leads: [lead] };
 const after: LinkaroSource = {
   mode: 'full',
-  companies: [{ id: COMPANY, name: 'ULMROS LTD', company_number: 'SC900051', website: null, email: null, source_code: 'manual' }],
+  companies: [{ id: COMPANY, name: 'MIRDUN LTD', company_number: 'SC900051', website: null, email: null, source_code: 'manual' }],
   candidates: [],
   leads: [{ ...lead, company_id: COMPANY }],
 };
@@ -101,15 +101,15 @@ test('linking a LINKARO company keeps the original discovery date and a known we
   const { upsertFirm } = await import('../db/repo.js');
   const { stableFirmId } = await import('./aggregate.js');
   const db = openDatabase(':memory:');
-  upsertFirm(db, { firm_id: stableFirmId('ch:SC900051'), company_name: 'ULMROS LTD', website: 'https://ulmros.fictional/', website_status: 'probable', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' } as never, NOW);
-  const site = { ...lead, website: 'https://ulmros.fictional/', assessed_at: NOW };
+  upsertFirm(db, { firm_id: stableFirmId('ch:SC900051'), company_name: 'MIRDUN LTD', website: 'https://mirdun.fictional/', website_status: 'probable', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'companies_house' } as never, NOW);
+  const site = { ...lead, website: 'https://mirdun.fictional/', assessed_at: NOW };
   const found = (source: LinkaroSource) => {
     const record = buildCompany360(source, db).records[0]!;
     return { at: record.timeline.find((entry) => entry.stage === 'DISCOVERED')!.at, status: record.contact.website_status };
   };
   const earlier = found({ ...before, leads: [site] });
   assert.deepEqual(earlier, { at: NOW, status: 'probable' });
-  assert.deepEqual(found({ ...after, leads: [{ ...site, company_id: COMPANY }], companies: [{ ...(after.companies[0] as object), website: 'https://ulmros.fictional/', website_status: 'unknown', created_at: LATER }] }), earlier);
+  assert.deepEqual(found({ ...after, leads: [{ ...site, company_id: COMPANY }], companies: [{ ...(after.companies[0] as object), website: 'https://mirdun.fictional/', website_status: 'unknown', created_at: LATER }] }), earlier);
   db.close();
 });
 

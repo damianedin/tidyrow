@@ -444,7 +444,7 @@ function verificationView(v) {
 }
 
 /* ---------- CLIENT COMMUNICATION: szkice do akceptacji człowieka; brak wysyłki ---------- */
-const MSG_STATUS = { APPROVAL_STALE: ['partial', 'APPROVAL_STALE'], DRAFT: ['partial', 'Szkic'], READY_FOR_HUMAN_REVIEW: ['wait', 'Do Twojego przeglądu'], CONTENT_READY: ['ok', 'GOTOWA WIADOMOŚĆ · NIEWYSŁANA'], NEEDS_HUMAN_EXCEPTION: ['bad', 'WYMAGA CIEBIE'], DAMIAN_REVIEW_REQUESTED: ['wait', 'WSTRZYMANA DO WERYFIKACJI'], APPROVED: ['ok', 'Treść zaakceptowana · niewysłana'], REJECTED: ['bad', 'Odrzucone'] };
+const MSG_STATUS = { APPROVAL_STALE: ['partial', 'APPROVAL_STALE'], DRAFT: ['partial', 'Szkic'], READY_FOR_HUMAN_REVIEW: ['wait', 'Do Twojego przeglądu'], CONTENT_READY: ['ok', 'GOTOWA WIADOMOŚĆ · NIEWYSŁANA'], NEEDS_HUMAN_EXCEPTION: ['bad', 'WYMAGA CIEBIE'], OSKAR_REVIEW_REQUESTED: ['wait', 'WSTRZYMANA DO WERYFIKACJI'], APPROVED: ['ok', 'Treść zaakceptowana · niewysłana'], REJECTED: ['bad', 'Odrzucone'] };
 const FIELD_PL = { 'company name': 'nazwa firmy', category: 'kategoria', location: 'lokalizacja', website: 'strona', 'audit date': 'data audytu', 'audit score': 'wynik audytu', 'findings used': 'użyte ustalenia', 'recommended service': 'zalecana usługa', package: 'pakiet', 'price from': 'cena od', facebook: 'facebook', 'before audit': 'audyt przed', 'after audit': 'audyt po' };
 // Źródła intencji to nie Discovery: żadne nie jest dziś odpytywane automatycznie.
 /** Jeden stan źródła wszędzie (rejestr na serwerze). Kliknięcie: co robi, dlaczego taki stan, jeden następny krok. */
@@ -700,7 +700,7 @@ function messageCard(r, m, recipient, current, preview = false) {
   const buttons = decided ? [] : [reviseBtn, editBtn, saveBtn, noApprove ? null : approveBtn, linkaro || contentReady || exception ? null : rejectBtn].filter(Boolean);
   // Pierwszy kontakt z oknem 24 h: bez „Zatwierdź”; akcje zależą od stanu okna.
   const win = m.window;
-  const quiet = win && ['OPTIONAL_DAMIAN_REVIEW', 'READY_FOR_QUEUE', 'SKIPPED'].includes(win.state);
+  const quiet = win && ['OPTIONAL_OSKAR_REVIEW', 'READY_FOR_QUEUE', 'SKIPPED'].includes(win.state);
   // Zwolnienie: po przeliczeniu bramek na serwerze panel zamyka się sam; przy blokerze zostaje otwarty z powodem.
   const reviewAction = (action, label) => guard(el('button', { type: 'button', class: 'ghost approve', text: label, onclick: run(async () => {
     const result = await postAction(r.key, `messages/${m.kind}`, { action, decided_by: 'Oskar' });
@@ -719,9 +719,9 @@ function messageCard(r, m, recipient, current, preview = false) {
     ? [preview ? null : el('button', { type: 'button', class: 'ghost', text: 'Podgląd', onclick: (event) => { const box = event.target.closest('article').querySelector('.mail-preview'); box.open = true; box.scrollIntoView({ block: 'start' }); } }), editBtn, saveBtn, win.state === 'SKIPPED' ? null : reviewAction('request_review', 'Do weryfikacji')].filter(Boolean)
     : win.state === 'BLOCKED' ? [] : [editBtn, saveBtn, win.can_release ? reviewAction('release', 'Zwolnij do wysyłki') : null].filter(Boolean);
   const windowText = !win ? null : win.state === 'SKIPPED' ? `NIE MOŻNA JESZCZE ZWOLNIĆ. Powód: ${win.reason}` : win.reason && quiet ? win.reason
-    : win.state === 'OPTIONAL_DAMIAN_REVIEW' ? `SYSTEM SPRAWDZIŁ ✓ · Opcjonalna weryfikacja: ${timeLeft(win.deadline)}. Nie musisz nic klikać.`
+    : win.state === 'OPTIONAL_OSKAR_REVIEW' ? `SYSTEM SPRAWDZIŁ ✓ · Opcjonalna weryfikacja: ${timeLeft(win.deadline)}. Nie musisz nic klikać.`
     : win.state === 'READY_FOR_QUEUE' ? 'SYSTEM SPRAWDZIŁ ✓ · W kolejce, niewysłana. Wyjdzie dopiero, gdy pozwolą wszystkie warunki (kontakt, auto-send, zgodność, nadawca, godziny, dostępność).'
-      : win.state === 'DAMIAN_REVIEW_REQUESTED' ? 'Wstrzymana na Twoją prośbę. Nie przejdzie dalej, dopóki jej nie zwolnisz.' : win.reason;
+      : win.state === 'OSKAR_REVIEW_REQUESTED' ? 'Wstrzymana na Twoją prośbę. Nie przejdzie dalej, dopóki jej nie zwolnisz.' : win.reason;
   const holds = decided || linkaro ? null : quiet || preview ? el('details', { class: 'more' }, el('summary', { text: 'Więcej' }), holdButtons(r)) : holdButtons(r);
   // Kolejność na karcie: dlaczego → wiadomość taka, jaką zobaczy klient → kontrola → status → następny krok.
   const ready = m.status === 'CONTENT_READY' || m.status === 'APPROVED';
@@ -751,7 +751,7 @@ const timeLeft = (deadline) => { const minutes = Math.max(0, Math.round((Date.pa
 function reviewBlock(m) {
   const rv = m.review;
   if (!rv) return null;
-  const ok = rv.verdict === 'READY_FOR_DAMIAN_REVIEW' && rv.cold_mail_risk === 'LOW';
+  const ok = rv.verdict === 'READY_FOR_OSKAR_REVIEW' && rv.cold_mail_risk === 'LOW';
   const problems = rv.checks.filter((c) => c.status !== 'PASS').flatMap((c) => c.problems).slice(0, 6);
   return el('section', { class: `review ${ok ? 'review-ok' : 'review-bad'}` },
     el('div', { class: 'review-head' }, el('strong', { text: 'Communication Review' }), el('span', { class: `pill ${ok ? 'ok' : 'bad'}`, text: ok ? '✓ PASS' : 'NIE PRZESZŁA' })),
@@ -861,7 +861,7 @@ function accessRow(r, item) {
 }
 const LEGAL_PL = {
   DRAFT: 'Szkic po uwagach solicitora', READY_FOR_LEGAL_REVIEW: 'Oczekuje na przegląd prawny', LEGAL_REVIEW_IN_PROGRESS: 'U solicitora',
-  LEGAL_CHANGES_REQUIRED: 'Solicitor wymaga poprawek', READY_FOR_DAMIAN_APPROVAL: 'Sprawdzone – czeka na Twoją zgodę',
+  LEGAL_CHANGES_REQUIRED: 'Solicitor wymaga poprawek', READY_FOR_OSKAR_APPROVAL: 'Sprawdzone – czeka na Twoją zgodę',
   LEGAL_TEMPLATE_APPROVED: 'Zatwierdzony', SUPERSEDED: 'Zastąpiony',
 };
 /* ---------- Standardowy wzór: jeden przegląd prawny dla wzoru, nie dla każdej umowy ---------- */
@@ -883,7 +883,7 @@ function templateRow(title, doc) {
       solicitor: askText('Solicitor / kancelaria:'), review_date: askText('Data przeglądu (RRRR-MM-DD):'),
       result: window.confirm('Czy solicitor ZAAKCEPTOWAŁ ten wzór? OK = tak, Anuluj = wymaga poprawek') ? 'APPROVED' : 'CHANGES_REQUIRED', notes: window.prompt('Uwagi (opcjonalnie):') || undefined })));
   }
-  if (doc.status === 'READY_FOR_DAMIAN_APPROVAL') actions.push(...templateStep('Zatwierdzam ten wzór', 'approve', base));
+  if (doc.status === 'READY_FOR_OSKAR_APPROVAL') actions.push(...templateStep('Zatwierdzam ten wzór', 'approve', base));
   return el('li', { class: doc.status === 'LEGAL_TEMPLATE_APPROVED' ? 'ok' : 'wait' }, el('b', { text: title }), el('div', { class: 'sub', text: `${LEGAL_PL[doc.status]} · #${doc.hash}` }), ...actions);
 }
 async function templateCard() {
@@ -894,7 +894,7 @@ async function templateCard() {
     el('div', { class: 'rec', text: 'STANDARDOWY WZÓR TIDYROW' }),
     el('p', {}, el('b', { text: 'Status: ' }), el('span', { class: `pill ${t.active ? 'ok' : 'warn'}`, text: t.active ? 'ACTIVE' : 'DRAFT' }), ` · ${t.name}`),
     el('p', { class: 'sub', text: t.active ? 'Standardowy wzór zatwierdzony do generowania umów.' : 'Bazowy wzór oczekuje na jednorazowy przegląd prawny.' }),
-    t.legal_entity.status === 'NEEDS_DAMIAN' ? el('p', { class: 'note', text: `TIDYROW LEGAL ENTITY DETAILS = NEEDS DAMIAN: ${t.legal_entity.needed.join(', ')}. Finalna umowa jest zablokowana; audyty, leady i wiadomości działają.` }) : null,
+    t.legal_entity.status === 'NEEDS_OSKAR' ? el('p', { class: 'note', text: `TIDYROW LEGAL ENTITY DETAILS = NEEDS OSKAR: ${t.legal_entity.needed.join(', ')}. Finalna umowa jest zablokowana; audyty, leady i wiadomości działają.` }) : null,
     el('ul', { class: 'report' }, templateRow('Simple Service Agreement', docs.contract), templateRow('Improvement Commitment (opcjonalny)', docs.commitment)),
     el('details', { ontoggle: async (event) => { if (event.target.open && !text.textContent) text.textContent = (await api('/api/contracts/template/text')).text; } },
       el('summary', { text: 'Treść wzoru (EN)' }), text),
@@ -1108,7 +1108,13 @@ function contractSection(r, c) {
 /* ---------- NASTĘPNA AKCJA: tylko nawigacja do właściwej sekcji; każdy zapis nadal wymaga istniejącego przycisku i potwierdzenia ---------- */
 const PRIORITY_PL = { CRITICAL: 'Pilne', ACTION_REQUIRED: 'Wymaga Twojej decyzji', WAITING: 'Oczekiwanie', COMPLETE: 'Zakończone' };
 const ACTOR_PL = { ty: 'Wymaga Twojej decyzji', automat: 'Automat zrobi to sam', klient: 'Czeka na klienta', prawnik: 'Czeka na przegląd prawny', brak: 'Nic do zrobienia' };
-const GROUPS = [['PILNE', 'Pilne'], ['DECYZJE', 'Decyzje'], ['DO_PRZYGOTOWANIA', 'Do przygotowania'], ['OCZEKIWANIE', 'Oczekiwanie']];
+// Moje zadania = wyłącznie prawdziwe działania Oskara (server: next.task === 'TASK'). Reszta ma własne sekcje.
+const TASK_GROUPS = [['PILNE', 'Pilne'], ['DECYZJE', 'Decyzje'], ['DO_PRZYGOTOWANIA', 'Do przygotowania']];
+const MONITOR_GROUPS = [
+  ['OCZEKIWANIE', 'Oczekiwanie', 'monitorowane automatycznie, nie wymaga Twojego działania'],
+  ['NIE_KONTAKTOWAC', 'Nie kontaktować', 'wycofane: suppression albo decyzja „nie kontaktuj”'],
+  ['ZABLOKOWANE', 'Zablokowane', 'twarda blokada, nie jest zadaniem'],
+];
 function goToSection(section) {
   if (section === 'automation') {
     closeDrawer();
@@ -1147,11 +1153,22 @@ function nextCard(r) {
 }
 function nextQueueItem(item) {
   const n = item.next;
-  return el('li', { class: `nq-item p-${n.priority.toLowerCase()}` },
-    el('div', { class: 'nq-main' },
+  const isTask = n.task === 'TASK';
+  const main = isTask
+    ? [
       el('div', { class: 'nq-name' }, el('b', {}, companyLink(item.key, item.name)), el('span', { class: `next-pill p-${n.priority.toLowerCase()}`, text: PRIORITY_PL[n.priority] })),
-      el('div', { class: 'nq-action', text: `Następna akcja: ${n.action.charAt(0)}${n.action.slice(1).toLowerCase()}` }),
+      el('div', { class: 'nq-do' }, el('span', { class: 'nq-k', text: 'CO MUSZĘ ZROBIĆ' }), el('span', { text: n.action })),
+      el('div', { class: 'nq-why' }, el('span', { class: 'nq-k', text: 'DLACZEGO' }), el('span', { text: n.why })),
+      el('div', { class: 'sub', text: `Etap: ${n.stage}` }),
+    ]
+    : [
+      el('div', { class: 'nq-name' }, el('b', {}, companyLink(item.key, item.name))),
+      el('div', { class: 'nq-action', text: `${n.action.charAt(0)}${n.action.slice(1).toLowerCase()}` }),
       el('div', { class: 'sub', text: `${n.stage} · ${n.why}` }),
+    ];
+  return el('li', { class: `nq-item p-${n.priority.toLowerCase()}${isTask ? ' nq-task' : ''}` },
+    el('div', { class: 'nq-main' },
+      ...main,
       n.blocked ? el('div', { class: 'sub nq-block', text: `Blokada: ${n.blocked}` }) : null,
       el('div', { class: 'sub', text: `Ostatnia zmiana: ${fmtDay(n.at)} · ${ACTOR_PL[n.actor]}` })),
     el('button', { type: 'button', class: 'next-go small', text: n.button ? n.button.label : 'OTWÓRZ PROFIL', onclick: () => (n.button?.section === 'automation' ? goToSection('automation') : openDrawer(item.key, n.button?.section)) }));
@@ -1161,22 +1178,29 @@ function renderNextQueue() {
   const items = state.all.filter((item) => item.next && item.next.group && !['MESSAGE_READY', 'PREPARE_CONTACT'].includes(item.next.code));
   const by = (group) => items.filter((item) => item.next.group === group).sort((a, b) => String(b.next.at || '').localeCompare(String(a.next.at || '')));
   const t = state.totals;
-  $('nextq-sum').textContent = `pilne ${t.NEXT_CRITICAL ?? 0} · decyzje i przygotowanie ${t.NEXT_ACTION_REQUIRED ?? 0} · czeka na automat/klienta ${items.filter((item) => item.next.priority === 'WAITING').length}`;
-  const blocks = GROUPS.map(([group, label]) => {
+  const tasks = TASK_GROUPS.reduce((sum, [group]) => sum + by(group).length, 0);
+  $('nextq-sum').textContent = `MOJE ZADANIA: ${tasks}`;
+  const taskBlocks = TASK_GROUPS.map(([group, label]) => {
     const list = by(group);
     if (!list.length) return null;
-    const body = el('ul', { class: 'nq-list' }, list.map(nextQueueItem));
-    const box = el('details', { class: `nq-group${group === 'OCZEKIWANIE' ? ' waiting' : ''}` }, el('summary', { text: group === 'OCZEKIWANIE' ? `${label} (${list.length}) · nie wymaga Twojego działania` : `${label} (${list.length})` }), body);
-    persistDetails(box, `nq-${group}`, group !== 'OCZEKIWANIE');
+    const box = el('details', { class: 'nq-group' }, el('summary', { text: `${label} (${list.length})` }), el('ul', { class: 'nq-list' }, list.map(nextQueueItem)));
+    persistDetails(box, `nq-${group}`, true);
     return box;
   });
+  const monitorBlocks = MONITOR_GROUPS.map(([group, label, note]) => {
+    const list = by(group);
+    if (!list.length) return null;
+    const box = el('details', { class: `nq-group${group === 'OCZEKIWANIE' ? ' waiting' : ' muted-group'}` }, el('summary', { text: `${label} (${list.length}) · ${note}` }), el('ul', { class: 'nq-list' }, list.map(nextQueueItem)));
+    persistDetails(box, `nq-${group}`, false);
+    return box;
+  });
+  const emptyTasks = el('p', { class: 'nq-empty', text: 'Brak zadań wymagających Twojej decyzji.' });
+  $('nextq-list').replaceChildren(...(taskBlocks.some(Boolean) ? taskBlocks.filter(Boolean) : [emptyTasks]), ...monitorBlocks.filter(Boolean));
   const attention = (t.NEXT_CRITICAL ?? 0) + (t.NEXT_ACTION_REQUIRED ?? 0);
   $('attn-bar').hidden = attention === 0;
   $('attn-text').textContent = `${attention} ${attention === 1 ? 'sprawa wymaga' : 'spraw wymaga'} Twojej uwagi`;
   $('tab-badge').hidden = attention === 0;
   $('tab-badge').textContent = String(attention);
-  const shown = blocks.filter(Boolean);
-  $('nextq-list').replaceChildren(...(shown.length ? shown : [el('p', { class: 'muted', text: 'Nic nie wymaga teraz Twojego działania.' })]));
 }
 
 /* ---------- BEFORE → EXPECTED → AFTER (AFTER tylko z prawdziwego re-audytu) ---------- */
@@ -1265,7 +1289,7 @@ function summaryStrip(r, msgs) {
   const opportunity = r.fb_opportunity ? cell('OPPORTUNITY', 'New Website', 'neutral') : cell('OPPORTUNITY', r.next_action?.stage ?? '–');
   const channel = r.contact.email ? 'E-mail' : r.contact.facebook ? 'Facebook' : r.contact.phone ? 'Telefon' : '–';
   const message = !fbMessage ? cell('MESSAGE', '–') : fbMessage.consent_blocked ? cell('MESSAGE', 'Prepared', 'wait') : cell('MESSAGE', fbMessage.status === 'CONTENT_READY' ? 'Prepared' : 'Draft', 'neutral');
-  const status = code === 'NEEDS_DAMIAN' ? cell('CONTACT STATUS', 'Needs Oskar', 'bad')
+  const status = code === 'NEEDS_OSKAR' ? cell('CONTACT STATUS', 'Needs Oskar', 'bad')
     : code === 'NEEDS_IDENTITY_EVIDENCE' ? cell('CONTACT STATUS', 'Waiting for evidence', 'wait')
     : fbMessage?.consent_blocked ? cell('CONTACT STATUS', 'Blocked (compliance)', 'wait')
     : code === 'FACEBOOK_READY' ? cell('CONTACT STATUS', 'Ready · send manually', 'ok')
@@ -1638,14 +1662,44 @@ function decideCard(d) {
     el('p', { class: 'decide-after', text: `Po zatwierdzeniu: ${d.after_approval}` }),
     decisionButtons(rec));
 }
+/* BLOCKED-CATEGORY:BEGIN — tylko prezentacja: nazywa powód z odpowiedzi serwera. Nie zmienia żadnej blokady ani kolejki. */
+const BLOCKED_KIND = {
+  WAIT_DATA: { tag: 'OCZEKUJE NA DANE', tone: 'warn', lead: 'System czeka na dane. Nic nie trzeba robić.' },
+  PRIOR_CONTACT: { tag: 'KONTAKT JUŻ WYKONANY', tone: 'bad', lead: null },
+  HARD_BLOCK: { tag: 'HARD BLOCK', tone: 'bad', lead: 'Trwała blokada: wiadomość nie wyjdzie.' },
+  NEEDS_OSKAR: { tag: 'NEEDS OSKAR', tone: 'warn', lead: 'Potrzebna Twoja decyzja.' },
+};
+const BLOCKED_RULES = [
+  { pattern: /nie udało się ustalić typu odbiorcy/i, kind: 'WAIT_DATA' },
+  { pattern: /nie udało się odczytać historii/i, kind: 'WAIT_DATA' },
+  { pattern: /LINKARO już wysłało/i, kind: 'PRIOR_CONTACT', who: 'LINKARO' },
+  { pattern: /Tidyrow już napisało/i, kind: 'PRIOR_CONTACT', who: 'Tidyrow' },
+];
+/** Kategoria zablokowanej wiadomości na podstawie tekstu powodu. Nieznany powód = trwała blokada, nigdy zadanie dla Oskara. */
+function blockedInfo(reason) {
+  const text = String(reason || '').replace(/^Pomijana przy wysyłce\.\s*/, '').trim();
+  const rule = BLOCKED_RULES.find((item) => item.pattern.test(text));
+  const kind = rule ? rule.kind : 'HARD_BLOCK';
+  return { kind, ...BLOCKED_KIND[kind], text: text || 'Powód nieokreślony.', who: rule?.who ?? null };
+}
+function blockedStatusNodes(info) {
+  const nodes = [el('b', { class: `ready-tag ${info.tone}`, text: info.tag })];
+  if (info.kind === 'PRIOR_CONTACT') nodes.push(el('span', { text: `${info.who} skontaktowało się wcześniej. Nie wysyłamy drugiej wiadomości First Contact.` }));
+  else if (info.lead) nodes.push(el('span', { text: info.lead }));
+  nodes.push(el('span', { class: 'muted', text: info.text }));
+  return nodes;
+}
+/* BLOCKED-CATEGORY:END */
+
 /* ---------- Wiadomości: zadania osobno, gotowe osobno. Pełna treść dopiero w podglądzie. ---------- */
 function queueRow(item) {
   const ready = item.lane === 'READY';
   const win = item.window;
-  const optional = win && win.state === 'OPTIONAL_DAMIAN_REVIEW' ? `Opcjonalna weryfikacja: ${timeLeft(win.deadline)}` : null;
-  const why = item.skipped ? item.skipped.replace(/^Pomijana przy wysyłce\.\s*/, '') : '';
-  const status = !ready ? [el('b', { class: 'ready-tag warn', text: 'Do weryfikacji' }), el('span', { text: item.task })]
-    : item.skipped ? [el('b', { class: 'ready-tag bad', text: 'NIE MOŻNA JESZCZE ZWOLNIĆ' }), el('span', { text: why })]
+  const optional = win && win.state === 'OPTIONAL_OSKAR_REVIEW' ? `Opcjonalna weryfikacja: ${timeLeft(win.deadline)}` : null;
+  const status = item.skipped ? blockedStatusNodes(blockedInfo(item.skipped))
+    : !ready ? (win?.state === 'NEEDS_OSKAR'
+      ? [el('b', { class: `ready-tag ${BLOCKED_KIND.NEEDS_OSKAR.tone}`, text: BLOCKED_KIND.NEEDS_OSKAR.tag }), el('span', { text: item.task })]
+      : [el('b', { class: 'ready-tag warn', text: 'Do weryfikacji' }), el('span', { text: item.task })])
       : optional ? [el('b', { class: 'ready-tag warn', text: 'Opcjonalna weryfikacja' }), el('span', { text: timeLeft(win.deadline) })]
         : [el('b', { class: 'ready-tag', text: 'Gotowe do kolejki' }), el('span', { text: 'Wszystkie bramki PASS · nic nie wyszło' })];
   const actions = [el('button', { type: 'button', class: 'ghost approve', text: 'Podgląd', onclick: () => openPreview(item.key, item.kind) })];
@@ -1669,7 +1723,7 @@ const READY_FILTERS = [
   ['all', 'Wszystkie', () => true],
   ['queue', 'Gotowe do kolejki', (item) => item.window?.state === 'READY_FOR_QUEUE'],
   ['blocked', 'Zablokowane', (item) => Boolean(item.skipped)],
-  ['review', 'Do weryfikacji', (item) => item.window?.state === 'DAMIAN_REVIEW_REQUESTED'],
+  ['review', 'Do weryfikacji', (item) => item.window?.state === 'OSKAR_REVIEW_REQUESTED'],
 ];
 function renderReady() {
   if (!messageItems) {

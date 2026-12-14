@@ -6,19 +6,19 @@ import { normalizeWebsiteUrl } from './collect.js';
 
 const page = `<!doctype html><html><head><title>Acme &amp; Sons – Plumbers</title>
 <meta name="description" content="Local plumbers in Leeds">
-<meta name="viewport" content="width=device-width"><link rel="canonical" href="https://mirbren.fictional/">
+<meta name="viewport" content="width=device-width"><link rel="canonical" href="https://talbren.fictional/">
 <meta property="og:title" content="Acme"><script type="application/ld+json">{}</script>
 <script>var secret = "ignore me <b>";</script></head>
 <body><h1>Acme  Plumbers</h1><h2>One</h2><h2>Two</h2>
 <img src="a.jpg" alt="van"><img src="b.jpg"><img src="c.jpg" alt="">
-<a href="/about">About</a><a href="https://mirbren.fictional/contact?x=1">Contact</a><a href="mailto:user87@mirbren.fictional">Mail</a>
-<a href="https://valros.fictional/x">Other</a><a href="tel:0113">Call</a>
+<a href="/about">About</a><a href="https://talbren.fictional/contact?x=1">Contact</a><a href="mailto:user91@talbren.fictional">Mail</a>
+<a href="https://dunros.fictional/x">Other</a><a href="tel:0113">Call</a>
 <form action="/send"></form><p>From £120 per visit. Read our reviews. Privacy policy. Cookie notice.</p>
 <a href="https://facebook.com/acme">f</a><script src="https://www.googletagmanager.com/gtag/js"></script>
 <img src="/wp-content/uploads/x.png" alt="x"></body></html>`;
 
 const input = (overrides: Partial<SignalInput> = {}): SignalInput => ({
-  finalUrl: 'https://mirbren.fictional/',
+  finalUrl: 'https://talbren.fictional/',
   redirects: 1,
   serverTimeS: 0.42,
   html: page,
@@ -58,7 +58,7 @@ test('extractSignals reads the facts audyt.php reads', () => {
 });
 
 test('script and style content is excluded from the visible word count', () => {
-  const withScript = extractSignals(input({ html: '<body><p>one two</p><script>corros beta mirros delta</script></body>' }));
+  const withScript = extractSignals(input({ html: '<body><p>one two</p><script>kelros beta zanros delta</script></body>' }));
   assert.equal(withScript.words_on_home, 2);
 });
 
@@ -104,8 +104,8 @@ test('internal addresses are reported as unsafe, garbage as error, and the netwo
 });
 
 test('normalizeWebsiteUrl mirrors auditNormUrl', () => {
-  assert.equal(normalizeWebsiteUrl(' mirbren.fictional '), 'https://mirbren.fictional');
-  assert.equal(normalizeWebsiteUrl('http://mirbren.fictional/x'), 'http://mirbren.fictional/x');
+  assert.equal(normalizeWebsiteUrl(' talbren.fictional '), 'https://talbren.fictional');
+  assert.equal(normalizeWebsiteUrl('http://talbren.fictional/x'), 'http://talbren.fictional/x');
   assert.equal(normalizeWebsiteUrl(''), '');
   assert.equal(normalizeWebsiteUrl('localhost'), '');
   assert.equal(normalizeWebsiteUrl('not a url'), '');

@@ -7,8 +7,8 @@ import { introductoryModel, selectIntroductoryRate, IntroductoryRateError } from
 
 const facts: ReviewFacts = {
   kind: 'proposal',
-  company_names: ['kelros Ltd'],
-  website_host: 'kelros.fictional',
+  company_names: ['ulmros Ltd'],
+  website_host: 'ulmros.fictional',
   audit: { score: 40, pagespeed: 62 },
   confirmed_findings: ['No privacy policy link found.'],
   unconfirmed_findings: ['Possible broken booking form (needs checking).'],
@@ -16,22 +16,22 @@ const facts: ReviewFacts = {
   price: { package_name: 'Tidyrow Rescue', price_from: 1495, final: true },
   pre_audit_price: 995,
 };
-const text = (lines: string[]) => ['Hello kelros Ltd team,', '', 'We reviewed kelros.fictional. It scored 40/100.', '', ...lines, '', 'Kind regards,', 'Tidyrow'].join('\n');
+const text = (lines: string[]) => ['Hello ulmros Ltd team,', '', 'We reviewed ulmros.fictional. It scored 40/100.', '', ...lines, '', 'Kind regards,', 'Tidyrow'].join('\n');
 const failing = (review: ReturnType<typeof reviewCommunication>) => review.checks.filter((c) => c.status === 'FAIL').map((c) => c.id);
 
 test('Communication Review: stale pre-audit price, unsupported finding and Polish text never reach the client', () => {
-  const clean = reviewCommunication('A quick review of kelros.fictional', text(['- No privacy policy link found.', '', 'Recommended package: Tidyrow Rescue, from £1,495.']), facts);
-  assert.equal(clean.verdict, 'READY_FOR_DAMIAN_REVIEW');
+  const clean = reviewCommunication('A quick review of ulmros.fictional', text(['- No privacy policy link found.', '', 'Recommended package: Tidyrow Rescue, from £1,495.']), facts);
+  assert.equal(clean.verdict, 'READY_FOR_OSKAR_REVIEW');
 
   // 1. Po kompletnym audycie stara cena sprzed audytu nie może trafić do klienta; poprawka używa ceny z Pricing Engine.
-  const stale = reviewCommunication('A quick review of kelros.fictional', text(['- No privacy policy link found.', '', 'Recommended package: Tidyrow Rescue, from £995.']), facts);
+  const stale = reviewCommunication('A quick review of ulmros.fictional', text(['- No privacy policy link found.', '', 'Recommended package: Tidyrow Rescue, from £995.']), facts);
   assert.deepEqual(failing(stale), ['pricing']);
   assert.equal(stale.verdict, 'NEEDS_REVISION');
   assert.match(stale.revised!.text, /from £1,495\./);
   assert.doesNotMatch(stale.revised!.text, /£995/);
 
   // 2. Finding „do sprawdzenia” nie może być podany jako fakt; poprawka go usuwa.
-  const unsupported = reviewCommunication('A quick review of kelros.fictional', text(['- No privacy policy link found.', '- Possible broken booking form (needs checking).']), facts);
+  const unsupported = reviewCommunication('A quick review of ulmros.fictional', text(['- No privacy policy link found.', '- Possible broken booking form (needs checking).']), facts);
   assert.ok(failing(unsupported).includes('facts'));
   assert.ok(unsupported.revised && !unsupported.revised.text.includes('booking form'));
 
@@ -41,7 +41,7 @@ test('Communication Review: stale pre-audit price, unsupported finding and Polis
 
   // Presja i gwarancje są wykrywane; nazwa firmy (np. „For Sale”) nie jest presją.
   assert.ok(failing(reviewCommunication('Act now', text(['- No privacy policy link found.', 'We guarantee first page of Google. Limited time!!']), facts)).includes('claims'));
-  assert.equal(reviewCommunication('Hello', 'Hello Caravans For Sale team, is this your business?', { ...facts, kind: 'claim_profile', company_names: ['Caravans For Sale'], price: null }).verdict, 'READY_FOR_DAMIAN_REVIEW');
+  assert.equal(reviewCommunication('Hello', 'Hello Caravans For Sale team, is this your business?', { ...facts, kind: 'claim_profile', company_names: ['Caravans For Sale'], price: null }).verdict, 'READY_FOR_OSKAR_REVIEW');
 });
 
 test('Introductory rate is never applied automatically and Communication Review never approves', () => {
@@ -57,8 +57,8 @@ test('Introductory rate is never applied automatically and Communication Review 
 
   // 5. Review sam nic nie zatwierdza; NEEDS_REVISION blokuje zatwierdzenie po stronie serwera.
   const db = openDatabase(':memory:');
-  const pass = reviewCommunication('A quick review of kelros.fictional', text(['- No privacy policy link found.']), facts);
-  const bad = reviewCommunication('A quick review of kelros.fictional', text(['- No privacy policy link found.', 'Recommended package: Tidyrow Rescue, from £995.']), facts);
+  const pass = reviewCommunication('A quick review of ulmros.fictional', text(['- No privacy policy link found.']), facts);
+  const bad = reviewCommunication('A quick review of ulmros.fictional', text(['- No privacy policy link found.', 'Recommended package: Tidyrow Rescue, from £995.']), facts);
   assert.equal(pass.approves, false);
   const message = (review: typeof pass) => ({
     kind: 'proposal' as const, title: 'Proposal', reason: '', subject: 'A quick review', text: 'x', cta: null, data_used: [], status: 'READY_FOR_HUMAN_REVIEW' as const,

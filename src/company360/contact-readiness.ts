@@ -87,6 +87,8 @@ function statusOf(type: ChannelType, input: ContactValue | null): ChannelStatus 
   if (input.auto?.status === 'INVALID') return 'INVALID';
   if (input.auto?.status === 'VERIFIED') return 'VERIFIED';
   if (input.source === 'manual') return input.verified ? 'VERIFIED' : 'MANUAL_UNVERIFIED';
+  // Nowsze lokalne sprawdzenie dla konkretnego adresu wygrywa z importem LINKARO: „verified” bez dowodu dla tego adresu nie potwierdza e-maila.
+  if (type === 'email' && input.source === 'linkaro' && input.auto) return input.auto.status === 'PROBABLE' ? 'PROBABLE' : 'UNVERIFIED';
   if (type === 'email' && input.source === 'linkaro') return input.status_hint === 'verified' ? 'VERIFIED' : 'UNVERIFIED';
   if (type === 'website') return input.level === 'confirmed' || input.verified ? 'VERIFIED' : input.level === 'probable' ? 'PROBABLE' : 'UNVERIFIED';
   // Telefon / Facebook z LINKARO nie mają osobnej weryfikacji: prawdopodobne, nie potwierdzone.

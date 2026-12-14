@@ -24,7 +24,7 @@ import { PUBLIC_PRICING } from '../pricing/public-policy.js';
 
 export type MessageKind = 'claim_profile' | 'website_review' | 'website_build' | 'audit_report' | 'proposal' | 'before_after';
 /** CONTENT_READY = jakość treści potwierdził system (nie jest to zgoda na wysłanie; APPROVED = zgoda człowieka). */
-export type MessageStatus = 'DRAFT' | 'READY_FOR_HUMAN_REVIEW' | 'CONTENT_READY' | 'NEEDS_HUMAN_EXCEPTION' | 'DAMIAN_REVIEW_REQUESTED' | 'APPROVED' | 'REJECTED' | 'APPROVAL_STALE';
+export type MessageStatus = 'DRAFT' | 'READY_FOR_HUMAN_REVIEW' | 'CONTENT_READY' | 'NEEDS_HUMAN_EXCEPTION' | 'OSKAR_REVIEW_REQUESTED' | 'APPROVED' | 'REJECTED' | 'APPROVAL_STALE';
 
 /** Marka wiadomości. „Claim” to komunikacja LINKARO: jej treść zatwierdza się i wysyła wyłącznie w LINKARO. */
 export const brandOf = (kind: MessageKind): 'LINKARO' | 'TIDYROW' => (kind === 'claim_profile' ? 'LINKARO' : 'TIDYROW');

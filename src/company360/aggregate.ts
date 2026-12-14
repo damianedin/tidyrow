@@ -9,6 +9,7 @@ import { beforeAfter } from './before-after.js';
 import { nextAction, type NextAction, type NextActionInput } from './next-action.js';
 import { messagesFor } from './message-store.js';
 import { currentHold, currentRemoval, type Removal } from './holds.js';
+import { classifyTask } from './task-semantics.js';
 import { listInbound, replyAction } from './inbox.js';
 import { channelOf, followUpAction, followUpFor } from './lifecycle-store.js';
 import { facebookSentAt } from './contact-route.js';
@@ -17,6 +18,7 @@ import { NEW_SITE_PACKAGE, pricingConflict } from '../pricing/public-policy.js';
 import { funnelFacts, type FunnelFacts } from './funnel.js';
 import { loadVerifications, type Check, CONFLICT_PREFIX } from './contact-verification.js';
 import { contactReadiness, type ContactInput, type ContactReadiness, type ContactValue } from './contact-readiness.js';
+import { sendEvidenceOf } from './recipient-evidence.js';
 import { automaticConflicts, linkaroEditRows, linkaroTarget, mergeEditIndex } from './linkaro-sync.js';
 import { anchorsOf, editsFor, loadCompanyEdits, manualOverlay, type EditableField, type EditRow, type ManualData, isBrokenWebsite } from './company-edits.js';
 import { currentDrafts, historyKeys, type StoredDraft } from './record-history.js';
@@ -703,9 +705,13 @@ export function buildCompany360(source: LinkaroSource, db: DatabaseSync, options
     input = { ...input, manual_website: input.manual_website === 'VERIFIED_MANUAL' ? input.manual_website : null, website_conflict: websiteConflict };
     // Contact Readiness liczy się dla Następnej akcji tylko w procesie sprzedaży (lead), bez zalewania kolejki pozostałymi firmami.
     if (record.lead) {
-      input = { ...input, contact: { readiness: record.contact_readiness.readiness, reason: record.contact_readiness.reason, identity_blocked: !target.ok && !target.local ? target.reason : null,
+      const evidence = sendEvidenceOf(db, record, options.now?.() ?? new Date());
+      const emailOpen = record.contact_readiness.readiness === 'CONTACT_READY' && !evidence.email_verified;
+      input = { ...input, contact: { readiness: record.contact_readiness.readiness, identity_blocked: !target.ok && !target.local ? target.reason : null,
+        reason: emailOpen ? 'Wiadomość idzie na e-mail, a ten adres nie ma potwierdzenia na stronie firmy.' : record.contact_readiness.reason,
         checking: record.contact_readiness.checking ?? false,
-        manual_pending: record.contact_readiness.needs_human ?? false } };
+        manual_pending: record.contact_readiness.needs_human ?? false,
+        email_verified: evidence.email_verified, send_block: evidence.send_block } };
     }
     // Automat prowadzi firmę bez zgody tylko przy komplecie dowodów; to samo kryterium stosuje eksport LINKARO.
     const sure = record.lead?.human_approval === 'pending' && !record.conflicts.length && record.contact_readiness.readiness === 'CONTACT_READY'
@@ -727,7 +733,7 @@ export function buildCompany360(source: LinkaroSource, db: DatabaseSync, options
       const sentAt = facebookSentAt(db, record);
       const viaFacebook = view.messages.filter((item) => item.channel === 'facebook_manual');
       const facebook = sentAt || viaFacebook.length ? { sent_at: sentAt, consent_blocked: !sentAt && viaFacebook.some((item) => item.consent_blocked) } : null;
-      input = { ...input, facebook, funnel, first_status: statusOf('website_review', 'website_build'), audit_status: statusOf('audit_report'), proposal_status: statusOf('proposal') };
+      input = { ...input, facebook, funnel, first_status: statusOf('website_review', 'website_build'), first_window: view.messages.find((item) => item.kind === 'website_review' || item.kind === 'website_build')?.window?.state ?? null, audit_status: statusOf('audit_report'), proposal_status: statusOf('proposal') };
       const current = view.messages.find((item) => item.kind === (funnel.proposal_requested ? 'proposal' : funnel.audit_requested ? 'audit_report' : record.contact.website ? 'website_review' : 'website_build'));
       // Brak wiadomości na tym etapie ≠ PASS.
       input = { ...input, proposal_review: current ? (current.review.verdict === 'NEEDS_REVISION' ? 'NEEDS_REVISION' : 'PASS') : null };
@@ -771,12 +777,18 @@ export function buildCompany360(source: LinkaroSource, db: DatabaseSync, options
   // Priorytet i dostępność: na końcu, na gotowych faktach. Wstrzymuje tylko NOWE rozmowy sprzedażowe.
   const repliedKeys = new Set(replies.map((item) => item.company_key!));
   applyCapacity(records, currentCapacity(db), (record) => historyKeys(record.key, record.ids).some((key) => repliedKeys.has(key)));
+  // Semantyka zadań po wszystkich nadpisaniach akcji: suppression i historia kontaktu decydują, czy to zadanie Oskara.
+  for (const record of records) {
+    const { task, group } = classifyTask(record.next_action, { suppressed: Boolean(record.linkaro_hold), contacted_before: Boolean(record.linkaro_contacted) });
+    record.next_action = { ...record.next_action, task, group };
+  }
   const totals: Record<string, number> = { records: records.length };
   for (const flag of ['HUMAN_APPROVAL_PENDING', 'WEBSITE_NOT_FOUND', 'FACEBOOK_ONLY', 'WEAK_WEBSITE', 'HIGH_LEAD_SCORE', 'AUDIT_COMPLETED', 'OFFER_READY', 'PRICE_DRAFT_NO_APPROVAL', 'CONFLICT', 'AUDIT_NEEDS_ATTENTION', 'AWAITING_HANDOFF', 'AUDIT_IN_PROGRESS', 'REAUDIT_DUE']) {
     totals[flag] = records.filter((record) => record.flags.includes(flag)).length;
   }
+  // Liczniki „pilne” i „decyzje” liczą tylko prawdziwe zadania Oskara (TASK), nie stany monitorowane.
   for (const priority of ['CRITICAL', 'ACTION_REQUIRED', 'WAITING', 'COMPLETE'] as const) {
-    totals[`NEXT_${priority}`] = records.filter((record) => record.next_action.priority === priority).length;
+    totals[`NEXT_${priority}`] = records.filter((record) => record.next_action.priority === priority && (priority === 'WAITING' || priority === 'COMPLETE' || record.next_action.task === 'TASK')).length;
   }
   return { generated_at: (options.now ?? (() => new Date()))().toISOString(), source_mode: source.mode, totals, search_budget: source.search_budget ?? null, auto_send: source.auto_send ?? null, sources_status: source.sources_status ?? [], records };
 }
@@ -939,7 +951,7 @@ function fbOpportunityFor(db: DatabaseSync, record: Company360, hold: NextAction
   const provenance = facebookProvenance({ url, system_verified: false, manual_confirmed_url: manualFb?.verified ? manualFb.value : null, identity_conflict: false });
   const decision = facebookOpportunity({ has_website: Boolean(record.contact.website), has_email: Boolean(record.contact.email), provenance, other_conflicts: record.conflicts, held_or_contacted: hold !== null && hold !== undefined });
   if (decision.state === "NOT_APPLICABLE") return { provenance, decision: null };
-  if (decision.state === "NEEDS_DAMIAN") return { provenance, decision: { state: decision.state, reason: decision.reason, clearance: "NOT_CLEARED", clearance_reason: null, message_ready: false, sent_at: null } };
+  if (decision.state === "NEEDS_OSKAR") return { provenance, decision: { state: decision.state, reason: decision.reason, clearance: "NOT_CLEARED", clearance_reason: null, message_ready: false, sent_at: null } };
   const clearance = contactClearance(classifySubscriber(db, record).type);
   const fbMessage = messagesFor(db, record, null, config).messages.find((item) => item.channel === "facebook_manual");
   const messageReady = fbMessage?.status === "CONTENT_READY" && !fbMessage.consent_blocked;

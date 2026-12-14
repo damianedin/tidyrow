@@ -21,11 +21,11 @@ const record = (website: string | null): Company360 => ({
 
 test('value first, price later: no price before the client asks for a proposal', () => {
   const db = openDatabase(':memory:');
-  upsertFirm(db, { firm_id: 'f1', company_name: 'Acme Ltd', website: 'https://rosros.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'manual' }, '2026-12-01T10:00:00.000Z');
-  applyScore(db, saveAudit(db, { firmId: 'f1', companyName: 'Acme Ltd', website: 'https://rosros.fictional', auditDateIso: '2026-12-01T10:00:00.000Z', status: 'ok', signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null,
-    facts: extractSignals({ finalUrl: 'https://rosros.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html><head><title>T</title></head><body>hi</body></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false }) }));
+  upsertFirm(db, { firm_id: 'f1', company_name: 'Acme Ltd', website: 'https://sparros.fictional', website_status: 'confirmed', city: null, postcode: null, sic_codes: [], sector: null, source_code: 'manual' }, '2026-12-01T10:00:00.000Z');
+  applyScore(db, saveAudit(db, { firmId: 'f1', companyName: 'Acme Ltd', website: 'https://sparros.fictional', auditDateIso: '2026-12-01T10:00:00.000Z', status: 'ok', signalsVersion: 1, httpStatus: 200, durationMs: 5, error: null,
+    facts: extractSignals({ finalUrl: 'https://sparros.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html><head><title>T</title></head><body>hi</body></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false }) }));
   const ba = beforeAfter(db, 'f1');
-  const site = record('https://rosros.fictional');
+  const site = record('https://sparros.fictional');
   // A i B: pierwszy kontakt bez ceny.
   for (const [company, data] of [[site, ba], [record(null), null]] as const) {
     for (const message of buildMessages(company, data, config).filter((m) => m.kind !== 'proposal')) assert.doesNotMatch(`${message.subject}\n${message.text}`, PRICE, `${message.kind} has no price`);
@@ -52,9 +52,9 @@ test('value first, price later: no price before the client asks for a proposal',
 });
 
 test('a price typed into a first contact is flagged and removed, never "corrected" into a quote', () => {
-  const facts = { kind: 'website_review', company_names: ['Acme Ltd'], website_host: 'rosros.fictional', audit: null, confirmed_findings: [], unconfirmed_findings: [], explanation_lines: [],
+  const facts = { kind: 'website_review', company_names: ['Acme Ltd'], website_host: 'sparros.fictional', audit: null, confirmed_findings: [], unconfirmed_findings: [], explanation_lines: [],
     price: { price_from: 1495, package_name: 'Tidyrow Rebuild', final: true }, pre_audit_price: null } as unknown as ReviewFacts;
-  const review = reviewCommunication('A note for Acme Ltd', 'Hello Acme Ltd team,\n\nWe looked at rosros.fictional. This costs £900.\n\nWould you like the audit?', facts);
+  const review = reviewCommunication('A note for Acme Ltd', 'Hello Acme Ltd team,\n\nWe looked at sparros.fictional. This costs £900.\n\nWould you like the audit?', facts);
   assert.equal(review.verdict, 'NEEDS_REVISION');
   assert.ok(!review.revised || !review.revised.text.includes('£'));
 });

@@ -12,7 +12,7 @@ test('wzór odblokowuje dopiero solicitor i Oskar; commitment ma własną drogę
   assert.equal(legalDocument(db, 'contract').status, 'READY_FOR_LEGAL_REVIEW');
   assert.throws(() => recordLegal(db, 'approve', pick('contract'), 'Oskar', NOW), /niedostępne/);
   recordLegal(db, 'result', opinion('contract'), 'Oskar', NOW);
-  assert.equal(legalDocument(db, 'contract').status, 'READY_FOR_DAMIAN_APPROVAL');
+  assert.equal(legalDocument(db, 'contract').status, 'READY_FOR_OSKAR_APPROVAL');
   assert.equal(legalApproved(db), false);
   recordLegal(db, 'approve', pick('contract'), 'Oskar', NOW);
   assert.equal(legalDocument(db, 'contract').status, 'LEGAL_TEMPLATE_APPROVED');

@@ -262,6 +262,14 @@ body.admin-active .admin-bar { color: #1f6b48; }
 .nq-name { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .nq-action { font-weight: 600; font-size: 13.5px; }
 .nq-block { color: var(--g-e); }
+.nq-do, .nq-why { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-top: 6px; font-size: 14px; line-height: 1.45; }
+.nq-do { font-weight: 600; color: var(--ink); }
+.nq-why { color: var(--ink-2); font-size: 13px; }
+.nq-k { flex: 0 0 auto; min-width: 9.5em; font-size: 11px; letter-spacing: .06em; font-weight: 700; color: var(--ink-2); text-transform: uppercase; }
+.nq-item.nq-task { border-left-width: 5px; }
+.nq-group.muted-group > summary { color: var(--ink-2); }
+.nq-empty { margin: 8px 0; padding: 14px 16px; border-radius: 12px; border: 1px dashed var(--line); color: var(--ink-2); font-size: 14px; }
+@media (max-width: 640px) { .nq-k { min-width: 0; width: 100%; } }
 .next-card { border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: #fff; box-shadow: 0 6px 22px rgba(15, 42, 68, .06); }
 .next-card.p-critical { border-left-color: var(--g-e); background: #fff9f7; } .next-card.p-waiting { border-left-color: #c9b26b; } .next-card.p-complete { border-left-color: #9fb4c7; }
 .next-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -574,6 +582,7 @@ body.admin-active .admin-bar { color: #1f6b48; }
 .ready-state { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: #f5f7f9; font-size: 13.5px; overflow-wrap: anywhere; }
 .ready-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .ready-tag.warn { color: #7a5200; }
+.ready-tag.bad { color: #9b2c2c; }
 .ready-foot { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ready-foot button { min-height: 40px; }
 .ready-foot button.ghost.approve { background: #17324d; border-color: #17324d; color: #fff; }

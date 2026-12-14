@@ -14,26 +14,26 @@ const source = (domain: string): LinkaroSource => ({
   mode: 'full',
   companies: [{ id: COMPANY, name: 'SALON LTD', company_number: 'SC900048', website: `https://${domain}/`, website_status: 'confirmed', source_code: 'manual' }],
   candidates: [],
-  leads: [{ id: '7', identity_key: 'ch:SC900048', ch_number: 'SC900048', company_id: COMPANY, display_name: 'SALON LTD', website: 'https://sparros.fictional/', approval_status: 'approved', tidyrow_lead_score: 80, lead_reasons: ['WEAK_WEBSITE'], recommended_service: 'website_rebuild', recommended_package: 'rescue', estimated_price_from: 1495 }],
+  leads: [{ id: '7', identity_key: 'ch:SC900048', ch_number: 'SC900048', company_id: COMPANY, display_name: 'SALON LTD', website: 'https://valdun.fictional/', approval_status: 'approved', tidyrow_lead_score: 80, lead_reasons: ['WEAK_WEBSITE'], recommended_service: 'website_rebuild', recommended_package: 'rescue', estimated_price_from: 1495 }],
 });
 
 function withAudit() {
   const db = openDatabase(':memory:');
-  upsertFirm(db, firm(FIRM, 'https://sparros.fictional/'), NOW);
-  const facts = extractSignals({ finalUrl: 'https://sparros.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html><title>A</title></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
-  applyScore(db, saveAudit(db, { firmId: FIRM, companyName: 'SALON LTD', website: 'https://sparros.fictional/', auditDateIso: NOW, status: 'ok', facts, signalsVersion: 1, httpStatus: 200, durationMs: 1, error: null }));
+  upsertFirm(db, firm(FIRM, 'https://valdun.fictional/'), NOW);
+  const facts = extractSignals({ finalUrl: 'https://valdun.fictional/', redirects: 0, serverTimeS: 0.4, html: '<html><title>A</title></html>', sitemapStatus: 404, sitemapBody: '', robotsTxt: false });
+  applyScore(db, saveAudit(db, { firmId: FIRM, companyName: 'SALON LTD', website: 'https://valdun.fictional/', auditDateIso: NOW, status: 'ok', facts, signalsVersion: 1, httpStatus: 200, durationMs: 1, error: null }));
   return db;
 }
 const firms = (db: ReturnType<typeof openDatabase>) => (db.prepare('SELECT count(*) AS n FROM firms').get() as { n: number }).n;
 
 test('after a domain change the company still resolves to the same Tidyrow firm and its audits', () => {
   const db = withAudit();
-  assert.deepEqual(linkPromotedCompanies(db, source('sparros.fictional'), { apply: true, nowIso: NOW }).linked, [{ company_id: COMPANY, firm_id: FIRM }]);
-  assert.deepEqual(linkPromotedCompanies(db, source('sparros.fictional'), { apply: true, nowIso: NOW }), { linked: [], refused: [] }, 'idempotent');
+  assert.deepEqual(linkPromotedCompanies(db, source('valdun.fictional'), { apply: true, nowIso: NOW }).linked, [{ company_id: COMPANY, firm_id: FIRM }]);
+  assert.deepEqual(linkPromotedCompanies(db, source('valdun.fictional'), { apply: true, nowIso: NOW }), { linked: [], refused: [] }, 'idempotent');
 
-  upsertFirm(db, firm(COMPANY, 'https://treyros.fictional/'), NOW); // synchronizacja LINKARO po zmianie domeny
+  upsertFirm(db, firm(COMPANY, 'https://cordun.fictional/'), NOW); // synchronizacja LINKARO po zmianie domeny
   assert.equal(firms(db), 1, 'no second firm');
-  const records = buildCompany360(source('treyros.fictional'), db).records;
+  const records = buildCompany360(source('cordun.fictional'), db).records;
   assert.equal(records.length, 1);
   assert.deepEqual(records[0]!.ids.tidyrow_firm_ids, [FIRM]);
   assert.ok(records[0]!.audit, 'historic audit still attached');
@@ -43,18 +43,18 @@ test('after a domain change the company still resolves to the same Tidyrow firm 
 
 test('without the mapping the same domain change creates a second firm (the risk being closed)', () => {
   const db = withAudit();
-  upsertFirm(db, firm(COMPANY, 'https://treyros.fictional/'), NOW);
+  upsertFirm(db, firm(COMPANY, 'https://cordun.fictional/'), NOW);
   assert.equal(firms(db), 2);
   db.close();
 });
 
 test('different CH number or an already separate firm is left for a human', () => {
   const db = withAudit();
-  const wrong = source('sparros.fictional');
+  const wrong = source('valdun.fictional');
   (wrong.companies[0] as { company_number: string }).company_number = 'SC900040';
   assert.equal(linkPromotedCompanies(db, wrong, { apply: true, nowIso: NOW }).refused.length, 1);
   upsertFirm(db, firm(COMPANY, 'https://vornval.fictional/'), NOW);
-  const report = linkPromotedCompanies(db, source('sparros.fictional'), { apply: true, nowIso: NOW });
+  const report = linkPromotedCompanies(db, source('valdun.fictional'), { apply: true, nowIso: NOW });
   assert.deepEqual([report.linked.length, report.refused.length], [0, 1]);
   db.close();
 });

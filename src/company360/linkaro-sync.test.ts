@@ -24,19 +24,19 @@ test('LINKARO sync: ambiguous identity blocks the write; a manual edit stored in
   const db = openDatabase(':memory:');
   const lead = { id: '6', identity_key: 'ch:SC900038', company_id: ID(1), display_name: 'TALVEX LTD', ch_number: 'SC900038', website: null, tidyrow_lead_score: 45,
     lead_reasons: ['WEBSITE_NOT_FOUND'], recommended_service: 'new_website', recommended_package: 'rescue', estimated_price_from: 1495, approval_status: 'pending', sources: ['companies_house'] };
-  const company = { id: ID(1), name: 'TALVEX LTD', company_number: 'SC900038', website: null, website_status: 'not_found', email: 'user93@talbren.fictional', verification_status: 'needs_review', source_code: 'companies_house' };
+  const company = { id: ID(1), name: 'TALVEX LTD', company_number: 'SC900038', website: null, website_status: 'not_found', email: 'user97@vexbren.fictional', verification_status: 'needs_review', source_code: 'companies_house' };
   const before: LinkaroSource = { mode: 'full', companies: [{ ...company, email: null }], candidates: [], leads: [lead] };
   const aros = (source: LinkaroSource) => buildCompany360(source, db).records.find((r) => r.name.legal === 'TALVEX LTD')!;
   assert.equal(aros(before).contact_readiness?.readiness, 'CONTACT_NOT_FOUND');
   assert.equal(aros(before).next_action.code, 'NO_ACTIONABLE_CONTACT');
 
-  const after: LinkaroSource = { ...before, companies: [{ ...company, phone: '01632 960 006' }], manual_edits: [
-    { company_id: ID(1), field: 'phone', kind: 'edit', old_value: null, new_value: '01632 960 006', evidence: 'Phone on the Google Business profile of the shop', changed_by: 'Oskar', changed_at: '2026-12-11T22:00:00.000Z' },
+  const after: LinkaroSource = { ...before, companies: [{ ...company, phone: '01632 960001' }], manual_edits: [
+    { company_id: ID(1), field: 'phone', kind: 'edit', old_value: null, new_value: '01632 960001', evidence: 'Phone on the Google Business profile of the shop', changed_by: 'Oskar', changed_at: '2026-12-11T22:00:00.000Z' },
     { company_id: ID(1), field: 'website', kind: 'edit', old_value: null, new_value: 'https://talvex.fictional/', evidence: null, changed_by: 'Oskar', changed_at: '2026-12-11T22:00:00.000Z' },
   ] };
   after.companies[0] = { ...after.companies[0], website: 'https://talvex.fictional/', website_status: 'unknown', website_source_url: 'manual:Oskar' };
   const record = aros(after);
-  assert.equal(record.contact.phone, '01632 960 006', 'value read from LINKARO');
+  assert.equal(record.contact.phone, '01632 960001', 'value read from LINKARO');
   assert.equal(record.manual?.fields.phone?.by, 'Oskar', 'provenance: manual, entered_by');
   assert.equal(record.contact_readiness?.readiness, 'CONTACT_READY', 'phone with evidence = verified channel');
   assert.equal(record.contact.website_status, 'manual_unverified', 'manual website is never CONFIRMED');
@@ -45,8 +45,8 @@ test('LINKARO sync: ambiguous identity blocks the write; a manual edit stored in
   assert.equal(aros(after).next_action.code, 'WEBSITE_VERIFICATION_EXCEPTION', 'only a real conflict of evidence becomes a task');
 
   // LINKARO wygrywa: wartość zmieniona później inną drogą unieważnia starszą ręczną poprawkę (brak drugiej kopii).
-  const changed = aros({ ...after, companies: [{ ...after.companies[0], phone: '0131 000 0000' }] });
-  assert.equal(changed.contact.phone, '0131 000 0000');
+  const changed = aros({ ...after, companies: [{ ...after.companies[0], phone: '01632 960002' }] });
+  assert.equal(changed.contact.phone, '01632 960002');
   assert.equal(changed.manual?.fields.phone, undefined, 'superseded manual phone is not shown as current');
 
   // Firma bez rekordu LINKARO (AROS dziś): sam telefon z dowodem → CONTACT_READY, preferowany PHONE, następna akcja się zmienia;
@@ -57,15 +57,15 @@ test('LINKARO sync: ambiguous identity blocks the write; a manual edit stored in
   assert.equal(first.data_target?.mode, 'LOCAL_PENDING_SYNC');
   assert.equal(first.next_action.code, 'NO_ACTIONABLE_CONTACT');
   saveCompanyEdits(db, { key: first.key, anchors: [first.key, 'ch:SC900049'], current: {}, by: 'Oskar', now: '2026-12-11T22:10:00.000Z',
-    changes: { phone: '01632 960 007' }, evidence: 'Telephone directory listing for the shop' });
+    changes: { phone: '01632 960003' }, evidence: 'Telephone directory listing for the shop' });
   const second = phoneOnly();
   // Ręczny telefon nie jest dowodem sam w sobie: czeka na automatyczne sprawdzenie. Po potwierdzeniu przez system – gotowy, bez e-maila.
   assert.equal(second.contact_readiness?.readiness, 'CONTACT_NEEDS_VERIFICATION', 'manual phone waits for the automatic check');
-  saveVerifications(db, second.key, [{ field: 'phone', value: '01632 960 007', status: 'VERIFIED', source_type: 'OFFICIAL_WEBSITE', source_url: 'https://shop.example/', reason: 'numer opublikowany na stronie firmy' }]);
+  saveVerifications(db, second.key, [{ field: 'phone', value: '01632 960003', status: 'VERIFIED', source_type: 'OFFICIAL_WEBSITE', source_url: 'https://shop.example/', reason: 'numer opublikowany na stronie firmy' }]);
   assert.equal(phoneOnly().contact_readiness?.readiness, 'CONTACT_READY', 'system-verified phone is enough, no e-mail required');
   assert.equal(phoneOnly().contact_readiness?.preferred.method, 'PHONE');
   assert.notEqual(second.next_action.code, 'NO_ACTIONABLE_CONTACT');
-  saveCompanyEdits(db, { key: first.key, anchors: [first.key, 'ch:SC900049'], current: { phone: '01632 960 007' }, by: 'Oskar', now: '2026-12-11T22:11:00.000Z',
+  saveCompanyEdits(db, { key: first.key, anchors: [first.key, 'ch:SC900049'], current: { phone: '01632 960003' }, by: 'Oskar', now: '2026-12-11T22:11:00.000Z',
     changes: { facebook: 'facebook.com/phoneonlyltd', instagram: '@phoneonlyltd' } });
   const third = phoneOnly();
   assert.equal(third.contact.facebook, 'https://facebook.com/phoneonlyltd');

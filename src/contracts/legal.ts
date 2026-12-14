@@ -11,7 +11,7 @@ import { CONTRACT_TEMPLATE } from './template.js';
 export const LEGAL_DOCUMENTS = ['contract', 'commitment'] as const;
 export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
 export type LegalStatus = 'DRAFT' | 'READY_FOR_LEGAL_REVIEW' | 'LEGAL_REVIEW_IN_PROGRESS' | 'LEGAL_CHANGES_REQUIRED'
-  | 'READY_FOR_DAMIAN_APPROVAL' | 'LEGAL_TEMPLATE_APPROVED' | 'SUPERSEDED';
+  | 'READY_FOR_OSKAR_APPROVAL' | 'LEGAL_TEMPLATE_APPROVED' | 'SUPERSEDED';
 export type LegalAction = 'ready' | 'sent' | 'result' | 'approve';
 
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -43,7 +43,7 @@ function statusFrom(all: LegalEvent[], hash: string): LegalStatus {
   if (last.action === 'ready') return 'READY_FOR_LEGAL_REVIEW';
   if (last.action === 'sent') return 'LEGAL_REVIEW_IN_PROGRESS';
   if (last.action === 'approve') return 'LEGAL_TEMPLATE_APPROVED';
-  return last.result === 'APPROVED' ? 'READY_FOR_DAMIAN_APPROVAL' : 'LEGAL_CHANGES_REQUIRED';
+  return last.result === 'APPROVED' ? 'READY_FOR_OSKAR_APPROVAL' : 'LEGAL_CHANGES_REQUIRED';
 }
 
 export interface LegalDocumentView {
@@ -80,7 +80,7 @@ const ALLOWED: Record<LegalAction, LegalStatus[]> = {
   ready: ['DRAFT'],
   sent: ['READY_FOR_LEGAL_REVIEW'],
   result: ['READY_FOR_LEGAL_REVIEW', 'LEGAL_REVIEW_IN_PROGRESS'],
-  approve: ['READY_FOR_DAMIAN_APPROVAL'],
+  approve: ['READY_FOR_OSKAR_APPROVAL'],
 };
 
 export interface LegalInput {

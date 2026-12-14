@@ -5,7 +5,7 @@ import { reviewCommunication } from './communication-review.js';
 
 const finding = (area: string, text: string, severity = 'high') => ({ area, text, severity, confidence: 'confirmed' }) as never;
 const FINDINGS = [finding('speed', 'The page does not adapt to phone screens.'), finding('seo', 'No meta description.', 'medium'), finding('tracking', 'No analytics detected.', 'medium')];
-const input = { name: 'Acme', site: 'mirbren.fictional', where: 'Leeds', category: null, findings: FINDINGS };
+const input = { name: 'Acme', site: 'talbren.fictional', where: 'Leeds', category: null, findings: FINDINGS };
 
 test('business type comes from the category, then the name; unknown stays general', () => {
   assert.equal(businessType(null, 'DLM Hypnotherapy'), 'care');
@@ -31,10 +31,10 @@ test('messages differ by context, carry no price and pass review as a personal n
     const name = v.lines[0]!.slice(6, -6);
     const text = [...v.lines, '', 'Kind regards,', 'Oskar', 'Tidyrow'].join('\n');
     const review = reviewCommunication(v.subject, text, {
-      kind: 'website_review', company_names: [name], website_host: 'mirbren.fictional', audit: { score: 45, pagespeed: null },
+      kind: 'website_review', company_names: [name], website_host: 'talbren.fictional', audit: { score: 45, pagespeed: null },
       confirmed_findings: FINDINGS.map((f) => plainFinding((f as { text: string }).text)), unconfirmed_findings: [], explanation_lines: [], price: null, pre_audit_price: null,
     });
-    assert.equal(review.verdict, 'READY_FOR_DAMIAN_REVIEW', JSON.stringify(review.checks.filter((c) => c.status !== 'PASS')));
+    assert.equal(review.verdict, 'READY_FOR_OSKAR_REVIEW', JSON.stringify(review.checks.filter((c) => c.status !== 'PASS')));
     assert.equal(review.cold_mail_risk, 'LOW');
     assert.equal(review.checks.find((c) => c.id === 'email_style')!.detail, 'PERSONAL_PROFESSIONAL');
     assert.doesNotMatch(text, /£|price|quote/i);

@@ -13,10 +13,10 @@ import { historyKeys } from './record-history.js';
 import { channelOf, currentPolicy, eligibility, isSuppressed } from '../compliance/outreach-policy.js';
 
 export const REVIEW_WINDOW_MS = 24 * 3_600_000;
-export type WindowState = 'OPTIONAL_DAMIAN_REVIEW' | 'DAMIAN_REVIEW_REQUESTED' | 'READY_FOR_QUEUE' | 'NEEDS_DAMIAN' | 'BLOCKED' | 'SKIPPED';
+export type WindowState = 'OPTIONAL_OSKAR_REVIEW' | 'OSKAR_REVIEW_REQUESTED' | 'READY_FOR_QUEUE' | 'NEEDS_OSKAR' | 'BLOCKED' | 'SKIPPED';
 export interface ReviewWindow { state: WindowState; deadline: string | null; reason: string | null; can_release: boolean }
 
-type EventName = 'SYSTEM_APPROVED' | 'REVIEW_REQUESTED' | 'RELEASED' | 'FINAL_APPROVED' | 'NEEDS_DAMIAN';
+type EventName = 'SYSTEM_APPROVED' | 'REVIEW_REQUESTED' | 'RELEASED' | 'FINAL_APPROVED' | 'NEEDS_OSKAR';
 interface Event { event: EventName; content_hash: string; contact_hash: string; code: string; detail: string; created_at: string }
 export interface Candidate { kind: string; subject: string; text: string; status: string; note: string | null }
 
@@ -49,7 +49,7 @@ export function reviewWindow(db: DatabaseSync, record: Company360, message: Cand
   if (isSuppressed(db, record, now)) return state('BLOCKED', 'Firma oznaczona: nie kontaktować.');
   if (currentHold(db, record.key, record.ids, now) === 'DEFERRED') return state('BLOCKED', 'Firma odłożona.');
   // Prawdziwy wyjątek (przegląd po auto-poprawce, tożsamość, cena): bez okna i bez automatycznego zwolnienia.
-  if (message.status === 'NEEDS_HUMAN_EXCEPTION') return state('NEEDS_DAMIAN', message.note);
+  if (message.status === 'NEEDS_HUMAN_EXCEPTION') return state('NEEDS_OSKAR', message.note);
   if (message.status !== 'CONTENT_READY') return null;
   if (record.contact_readiness && record.contact_readiness.readiness !== 'CONTACT_READY') return null;
 
@@ -64,29 +64,29 @@ export function reviewWindow(db: DatabaseSync, record: Company360, message: Cand
 
   const history = events(db, record, message.kind);
   const last = history.at(-1);
-  if (last?.event === 'REVIEW_REQUESTED') return state('DAMIAN_REVIEW_REQUESTED', 'Wstrzymana na Twoją prośbę.', null, true);
+  if (last?.event === 'REVIEW_REQUESTED') return state('OSKAR_REVIEW_REQUESTED', 'Wstrzymana na Twoją prośbę.', null, true);
   const hash = hashes(record, message);
   if (last && last.contact_hash !== hash.contact) {
     const reason = 'Zmienił się kontakt firmy od czasu sprawdzenia wiadomości.';
-    add(db, record, message, 'NEEDS_DAMIAN', 'system', now, 'contact', reason);
-    return state('NEEDS_DAMIAN', reason, null, true);
+    add(db, record, message, 'NEEDS_OSKAR', 'system', now, 'contact', reason);
+    return state('NEEDS_OSKAR', reason, null, true);
   }
   const deadlineOf = (from: string) => new Date(Date.parse(from) + REVIEW_WINDOW_MS).toISOString();
   if (!last || last.content_hash !== hash.content) {
     add(db, record, message, 'SYSTEM_APPROVED', 'system', now);
-    return state('OPTIONAL_DAMIAN_REVIEW', null, deadlineOf(now.toISOString()));
+    return state('OPTIONAL_OSKAR_REVIEW', null, deadlineOf(now.toISOString()));
   }
-  if (last.event === 'SYSTEM_APPROVED' && now.getTime() < Date.parse(deadlineOf(last.created_at))) return state('OPTIONAL_DAMIAN_REVIEW', null, deadlineOf(last.created_at));
+  if (last.event === 'SYSTEM_APPROVED' && now.getTime() < Date.parse(deadlineOf(last.created_at))) return state('OPTIONAL_OSKAR_REVIEW', null, deadlineOf(last.created_at));
   // Zmiana kontaktu czeka na Oskara; wątpliwość zgodności rozstrzygamy od nowa (np. po potwierdzeniu typu odbiorcy).
-  if (last.event === 'NEEDS_DAMIAN' && last.code !== 'compliance') return state('NEEDS_DAMIAN', last.detail, null, true);
+  if (last.event === 'NEEDS_OSKAR' && last.code !== 'compliance') return state('NEEDS_OSKAR', last.detail, null, true);
 
   // Końcowe sprawdzenie na świeżych danych (także przy każdym późniejszym odczycie: kolejka nie ufa starej zgodzie).
   const since = [...history].reverse().find((item) => item.event === 'SYSTEM_APPROVED')?.created_at ?? last.created_at;
   const replied = db.prepare('SELECT 1 FROM inbound_messages WHERE company_key IN (SELECT value FROM json_each(?)) AND received_at >= ? LIMIT 1').get(JSON.stringify(historyKeys(record.key, record.ids)), since);
   const problem = replied ? { code: 'conversation', reason: 'Firma napisała od czasu sprawdzenia: najpierw przeczytaj rozmowę.' } : null;
   if (problem) {
-    if (last.event !== 'NEEDS_DAMIAN' || last.detail !== problem.reason) add(db, record, message, 'NEEDS_DAMIAN', 'system', now, problem.code, problem.reason);
-    return state('NEEDS_DAMIAN', problem.reason, null, true);
+    if (last.event !== 'NEEDS_OSKAR' || last.detail !== problem.reason) add(db, record, message, 'NEEDS_OSKAR', 'system', now, problem.code, problem.reason);
+    return state('NEEDS_OSKAR', problem.reason, null, true);
   }
   if (last.event !== 'FINAL_APPROVED') add(db, record, message, 'FINAL_APPROVED', 'system', now);
   return state('READY_FOR_QUEUE');

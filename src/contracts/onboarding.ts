@@ -154,5 +154,5 @@ export function accessRequestDraft(sow: StatementOfWork, platform: ReturnType<ty
   const text = lines.join('\n');
   // Standardowy e-mail projektowy: jakość potwierdza Communication Review. To nie jest zgoda na wysłanie.
   const review = reviewCommunication(subject, text, { kind: 'project', company_names: [sow.client.name], website_host: null, audit: null, confirmed_findings: [], unconfirmed_findings: [], explanation_lines: [], price: null, pre_audit_price: null });
-  return { status: review.verdict === 'READY_FOR_DAMIAN_REVIEW' && review.cold_mail_risk === 'LOW' ? 'CONTENT_READY' : 'NEEDS_HUMAN_EXCEPTION', sent: false, subject, text };
+  return { status: review.verdict === 'READY_FOR_OSKAR_REVIEW' && review.cold_mail_risk === 'LOW' ? 'CONTENT_READY' : 'NEEDS_HUMAN_EXCEPTION', sent: false, subject, text };
 }
